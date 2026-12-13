@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Structured CV entries",
+  "type": "object",
+  "properties": {
+    "experiences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "company", "dates", "bullets", "skills"],
+        "properties": {
+          "title": { "type": "string" },
+          "company": { "type": "string" },
+          "city": { "type": "string" },
+          "contract_type": { "type": "string" },
+          "dates": { "type": "string" },
+          "bullets": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 3
+          },
+          "skills": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 5
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "education": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["degree", "institution", "dates"],
+        "properties": {
+          "degree": { "type": "string" },
+          "institution": { "type": "string" },
+          "dates": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

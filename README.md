@@ -1,6 +1,8 @@
 
 # Portfolio de projets data
 
+> [Ouvrir la page portfolio](./index.html) · Pour la publier, active GitHub Pages sur la branche `main` depuis la racine du dépôt.
+
 Ce dépôt rassemble des projets personnels et des travaux d'étude autour de la
 data science, des statistiques, du machine learning et du traitement de données.
 Chaque dossier de projet précise son contenu, ses prérequis et, lorsque c'est

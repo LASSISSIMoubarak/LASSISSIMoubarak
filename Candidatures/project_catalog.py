@@ -434,6 +434,47 @@ PROJECT_SEEDS = (
         "public_url": "",
     },
     {
+        "slug": "glycemie-series-temporelles-stochastiques",
+        "title": "Séries temporelles de glycémie simulée - processus stochastiques en R",
+        "summary": (
+            "Projet en cours d'étude de trajectoires de glycémie simulées avec "
+            "un processus d'Ornstein-Uhlenbeck et estimation de ses paramètres."
+        ),
+        "description": (
+            "Projet pédagogique en cours, sans données réelles de patients ni "
+            "usage clinique. En R, simulation reproductible de 40 trajectoires "
+            "avec un processus d'Ornstein-Uhlenbeck, mesurées toutes les "
+            "15 minutes pendant 30 heures, exploration descriptive et tests "
+            "exploratoires KPSS et ADF sur trois trajectoires. Les paramètres "
+            "du processus générateur sont estimés conjointement par maximum de "
+            "vraisemblance conditionnelle, avec des tests du code. Les méthodes "
+            "de prévision et leur évaluation ne sont pas encore implémentées ; "
+            "les trajectoires partagent les mêmes paramètres et le processus "
+            "peut produire des valeurs négatives."
+        ),
+        "skills": (
+            "R, séries temporelles, processus stochastiques, processus "
+            "d'Ornstein-Uhlenbeck, simulation reproductible, estimation par "
+            "maximum de vraisemblance, tests KPSS et ADF, biostatistique"
+        ),
+        "keywords": (
+            "glycémie, glycemie, glucose, biostatistique, biostatistics, "
+            "séries temporelles, time series, processus stochastique, "
+            "processus stochastiques, stochastic process, Ornstein-Uhlenbeck, "
+            "OU, simulation, données simulées, simulation reproductible, "
+            "estimation, maximum de vraisemblance, vraisemblance conditionnelle, "
+            "KPSS, ADF, stationnarité, autocorrélation, prévision, prédiction, "
+            "R, santé, médical"
+        ),
+        "highlights": (
+            "Simulation reproductible de 40 trajectoires sur 30 heures, à une mesure toutes les 15 minutes",
+            "Exploration descriptive et tests KPSS et ADF exploratoires sur trois trajectoires",
+            "Estimation des paramètres du processus par maximum de vraisemblance conditionnelle",
+            "Projet en cours : méthodes de prévision et évaluation à développer",
+        ),
+        "public_url": "",
+    },
+    {
         "slug": "machine-deep-learning-notebooks",
         "title": "Machine learning et deep learning (arbres, CNN, segmentation)",
         "summary": (
@@ -557,14 +598,13 @@ PROJECT_SEEDS = (
         "slug": "prevision-ventes-multi-sites",
         "title": "Prévision des ventes multi-sites - Parker Aerospace",
         "summary": (
-            "Analyse et prévision des ventes de six sites, avec tableau de bord interactif "
+            "Analyse et prévision des ventes multi-sites avec un tableau de bord interactif "
             "et déploiement."
         ),
         "description": (
-            "Participation à l'extraction et au traitement par lots des données DB2, à la "
-            "création d'un tableau de bord interactif Python/Dash, aux tests et au déploiement "
-            "avec Azure DevOps et Azure. Comparaison d'un réseau de neurones, de Gradient "
-            "Boosting et d'une régression pénalisée. Résultats détaillés confidentiels."
+            "Participation au traitement de données DB2, à la création d'un tableau de bord "
+            "interactif Python/Dash, aux tests et au déploiement avec Azure DevOps et Azure. "
+            "Les résultats détaillés et données opérationnelles sont confidentiels."
         ),
         "skills": "SQL, DB2, Python, Dash, machine learning, Azure DevOps, Azure",
         "keywords": (
@@ -572,8 +612,8 @@ PROJECT_SEEDS = (
             "db2, gradient boosting, régression pénalisée, azure, déploiement"
         ),
         "highlights": (
-            "Extraction et traitement par lots des données DB2",
-            "Tableau de bord interactif avec prévisions téléchargeables",
+            "Traitement de données DB2",
+            "Tableau de bord interactif de prévision",
         ),
         "public_url": "",
     },
@@ -611,21 +651,24 @@ PROJECT_SEEDS = (
             "lettre de motivation à partir de faits vérifiés. Intégration de modèles de "
             "langage locaux (Ollama, Qwen) et d'une API (OpenRouter), ingénierie de prompts "
             "avec contraintes de véracité, sélection de projets pertinents, score de "
-            "correspondance et export PDF compatible ATS. Tests automatisés avec pytest."
+            "correspondance, exports PDF, DOCX et LaTeX compatibles ATS. Tests automatisés "
+            "avec pytest."
         ),
-        "skills": "Python, Flask, LLM, ingénierie de prompts, Ollama, OpenRouter, NLP, SQLite, pytest",
+        "skills": "Python, Flask, LLM, ingénierie de prompts, Ollama, OpenRouter, NLP, SQLite, pytest, LaTeX, DOCX",
         "keywords": (
             "LLM, large language model, grand modèle de langage, IA générative, generative AI, "
             "GenAI, prompt engineering, RAG, retrieval augmented generation, NLP, Ollama, "
-            "OpenRouter, intelligence artificielle"
+            "OpenRouter, intelligence artificielle, IA générative, agent IA, génération de CV, "
+            "candidatures, ingénierie logicielle, application web Flask"
         ),
         "highlights": (
             "Intégration de LLM locaux (Ollama) et d'une API (OpenRouter)",
             "Prompts contraints pour limiter les inventions et respecter les faits fournis",
             "Score de correspondance offre/profil et sélection des projets pertinents",
+            "Exports PDF, DOCX et LaTeX compatibles ATS",
             "Tests automatisés avec pytest",
         ),
-        "public_url": "",
+        "public_url": "https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/Candidatures",
     },
     {
         "slug": "gasoline-nir-pcr-pls-shiny",

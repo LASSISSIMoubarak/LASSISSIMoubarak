@@ -21,6 +21,31 @@ import app as candidatures_app
 class ApplicationTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
+        template_file = Path(self.temp_dir.name) / "cv_domains.md"
+        profiles = (
+            "Curieux et agile, spécialiste du reporting.",
+            "Data Scientist en océanographie.",
+            "Ingénieur en génétique statistique.",
+            "Data Scientist et modélisation prédictive.",
+            "Statisticien et recherche.",
+        )
+        template_file.write_text(
+            "\n".join(
+                f"## {index}. Exemple\n### Profil\n{profile}\n"
+                "### Compétences\nPython, Microsoft Forms\n"
+                "### Expériences professionnelles\n"
+                "**Data Analyst | Parker Aerospace | avr. 2026 - sept. 2026**\n- Rapports.\n"
+                "**Analyste | Université d'Angers | oct. 2025 - mars 2026**\n- Analyses.\n"
+                "**Data Scientist | POKAPOK & IMT Atlantique | mars 2025 - sept. 2025**\n- Modèles.\n"
+                "**Statisticien | Kara Ville, Togo | fév. 2021 - août 2022**\n- Budgets.\n"
+                "### Formation\n- Master Data Sciences.\n### Langues\nFrançais.\n"
+                for index, profile in enumerate(profiles, start=1)
+            ),
+            encoding="utf-8",
+        )
+        template_patch = patch.object(candidatures_app, "CV_DOMAIN_FILE", template_file)
+        template_patch.start()
+        self.addCleanup(template_patch.stop)
         candidatures_app.app.config.update(
             TESTING=True,
             DATABASE=str(Path(self.temp_dir.name) / "test.sqlite3"),
@@ -82,6 +107,26 @@ class ApplicationTests(unittest.TestCase):
             "Data Scientist /AI Engineer",
         )
 
+    def test_search_page_title_is_not_presented_as_job_or_international_mobility(self):
+        application = {"position": "statistics jobs in Montréal, QC", "company": "Genetec", "location": ""}
+        self.assertEqual(candidatures_app.cv_role_title(application, upper=False, language="fr"), "Candidature")
+        self.assertEqual(candidatures_app.cv_location({"location": "Angers"}, "fr", application), "Angers")
+        self.assertEqual(candidatures_app.cv_role_title({"position": "Data Scientist", "company": "Exemple"}, upper=False), "Data Scientist")
+
+    def test_can_correct_imported_job_title_and_location(self):
+        self.post_form("/applications", data={"company": "Exemple", "position": "statistics jobs in Montréal, QC"})
+        with candidatures_app.app.app_context():
+            application_id = candidatures_app.get_db().execute("SELECT id FROM applications").fetchone()["id"]
+        page = self.client.get(f"/?selected={application_id}").get_data(as_text=True)
+        self.assertIn("ressemble à une recherche d’offres", page)
+        self.post_form(f"/applications/{application_id}/update", data={
+            "position": "Statisticien", "location": "Montréal, QC", "status": "A analyser",
+        })
+        with candidatures_app.app.app_context():
+            application = candidatures_app.get_application(application_id)
+            self.assertEqual(application["position"], "Statisticien")
+            self.assertEqual(application["location"], "Montréal, QC")
+
     def test_profile_and_company_postal_addresses_are_saved(self):
         response = self.post_form(
             "/profile",
@@ -127,10 +172,99 @@ class ApplicationTests(unittest.TestCase):
             )
             self.assertIn(r"\href{https://linkedin.com/in/moubarak}{LinkedIn}", source)
             self.assertIn(r"\href{https://portfolio.example/projects}{Portfolio}", source)
+            fallback_text = "\n".join(
+                page.extract_text() or ""
+                for page in PdfReader(candidatures_app.make_pdf(
+                    profile,
+                    {"position": "Data", "company": "X"},
+                    "PROFIL\nProfil court.",
+                    "cv",
+                )).pages
+            )
+            self.assertIn("LinkedIn", fallback_text)
+            self.assertIn("Portfolio", fallback_text)
             if candidatures_app.shutil.which("xelatex"):
                 pdf_text = PdfReader(candidatures_app.compile_latex(source)).pages[0].extract_text()
                 self.assertIn("LinkedIn", pdf_text)
                 self.assertIn("Portfolio", pdf_text)
+
+    def test_cv_cleanup_fixes_parallel_bullet_grammar(self):
+        content = (
+            "Production d'indicateurs fiables et appliquer des principes de gouvernance des données.\n"
+            "Administration de bases de données éducatives et contrôler leur qualité."
+        )
+
+        cleaned = candidatures_app.clean_cv_draft(content)
+
+        self.assertIn("application des principes de gouvernance des données", cleaned)
+        self.assertIn("et contrôle de leur qualité", cleaned)
+
+    def test_research_work_section_renders_in_cv_exports(self):
+        publication = (
+            "Travaux de recherche en génétique statistique - co-auteur. "
+            "The likelihood ratio test for gene mapping in the general framework "
+            "of location-scale families - avec Charles-Elie Rabier et Céline Delmas "
+            "- disponible sur HAL : https://hal.science/hal-05757737/"
+        )
+        content = f"PROFIL\nStatisticien.\nTRAVAUX DE RECHERCHE\n- {publication}"
+        with candidatures_app.app.app_context():
+            profile = candidatures_app.get_profile()
+            application = {"position": "Statisticien", "company": "Exemple"}
+            latex = candidatures_app.make_cv_latex(profile, application, content)
+            docx = candidatures_app.make_cv_docx(profile, application, content)
+
+        self.assertIn(r"\cvsection{Travaux de recherche}", latex)
+        self.assertIn("The likelihood ratio test for gene mapping", latex)
+        docx_text = "\n".join(
+            paragraph.text for paragraph in Document(io.BytesIO(docx.getvalue())).paragraphs
+        )
+        self.assertIn("TRAVAUX DE RECHERCHE", docx_text)
+        self.assertIn("The likelihood ratio test for gene mapping", docx_text)
+        self.assertIn("https://hal.science/hal-05757737/", docx_text)
+
+    def test_health_cv_includes_verified_research_work_without_changing_other_cvs(self):
+        application = {
+            "position": "Biostatisticien",
+            "job_description": "Analyse de données cliniques et essais cliniques.",
+        }
+        source = (
+            "The likelihood ratio test for gene mapping in the general framework "
+            "of location-scale families. Charles-Elie Rabier, Moubarak Lassissi, "
+            "Céline Delmas. https://hal.science/hal-05757737/"
+        )
+        cv = "PROFIL\nStatisticien.\nFORMATION\nMaster de statistique."
+
+        health_cv = candidatures_app.include_health_publication(
+            cv, application, source
+        )
+        other_cv = candidatures_app.include_health_publication(
+            cv,
+            {"position": "Data Analyst", "job_description": "Power BI et SQL."},
+            source,
+        )
+        data_science_cv = candidatures_app.include_health_publication(
+            cv,
+            {"position": "Data Scientist", "job_description": "Machine learning et statistiques."},
+            source,
+        )
+        repeated_cv = candidatures_app.include_health_publication(
+            health_cv, application, source
+        )
+
+        self.assertIn("TRAVAUX DE RECHERCHE", health_cv)
+        self.assertIn(candidatures_app.HEALTH_PUBLICATION_TITLE, health_cv)
+        self.assertIn(candidatures_app.HEALTH_PUBLICATION_URL, health_cv)
+        self.assertIn("co-auteur", health_cv)
+        self.assertIn(candidatures_app.HEALTH_PUBLICATION_AUTHORS, health_cv)
+        self.assertNotIn("—", health_cv)
+        self.assertEqual(health_cv.count(candidatures_app.HEALTH_PUBLICATION_TITLE), 1)
+        self.assertEqual(repeated_cv, health_cv)
+        self.assertIn(candidatures_app.HEALTH_PUBLICATION_TITLE, data_science_cv)
+        self.assertEqual(other_cv, cv)
+        self.assertEqual(
+            candidatures_app.include_health_publication(cv, application, "CV sans article"),
+            cv,
+        )
 
     def test_profile_rejects_invalid_social_link(self):
         response = self.post_form("/profile", data={"linkedin_url": "javascript:alert(1)"})
@@ -163,6 +297,7 @@ class ApplicationTests(unittest.TestCase):
         self.assertIn("QuantDashboard".encode(), library.data)
         self.assertIn("Survie clinique bayésienne".encode(), library.data)
         self.assertIn("Prévision solaire bayésienne".encode(), library.data)
+        self.assertIn("glycémie simulée".encode(), library.data)
         self.assertIn("Ajouter un autre projet".encode(), library.data)
 
         detail = self.client.get("/projects/solarwatch")
@@ -196,6 +331,14 @@ class ApplicationTests(unittest.TestCase):
         self.assertIn("Normal-Inverse-Gamma".encode(), solar_bayesian_detail.data)
         self.assertIn("2 495,88".encode(), solar_bayesian_detail.data)
 
+        glycemia_detail = self.client.get(
+            "/projects/glycemie-series-temporelles-stochastiques"
+        )
+        self.assertEqual(glycemia_detail.status_code, 200)
+        self.assertIn("40 trajectoires".encode(), glycemia_detail.data)
+        self.assertIn("ne sont pas encore implémentées".encode(), glycemia_detail.data)
+        self.assertIn("sans données réelles de patients".encode(), glycemia_detail.data)
+
     def test_bayesian_projects_rank_for_relevant_offers(self):
         with candidatures_app.app.app_context():
             projects = candidatures_app.get_projects()
@@ -219,6 +362,20 @@ class ApplicationTests(unittest.TestCase):
         ][:2]
         self.assertNotIn("pbc-rstan-survival", recommended_general)
         self.assertNotIn("prevision-solaire-bayesienne", recommended_general)
+
+    def test_glycemia_project_ranks_for_biological_time_series_offers(self):
+        with candidatures_app.app.app_context():
+            projects = candidatures_app.get_projects()
+            ranked = candidatures_app.rank_projects(
+                "Analyse de séries temporelles de glycémie simulée en R, "
+                "processus d'Ornstein-Uhlenbeck et estimation par maximum de vraisemblance",
+                projects,
+            )
+
+        self.assertEqual(
+            ranked[0]["slug"],
+            "glycemie-series-temporelles-stochastiques",
+        )
 
     def test_gasoline_nir_project_is_ranked_for_chemometrics_offers(self):
         with candidatures_app.app.app_context():
@@ -284,10 +441,35 @@ class ApplicationTests(unittest.TestCase):
                 "PROFIL\nStatisticien.", [project]
             )
 
-        self.assertIn("lois a priori à l'inférence a posteriori", cv)
-        self.assertIn("Monte-Carlo", cv)
-        self.assertIn("Statistique bayésienne", cv)
+        self.assertIn("Compétences : Statistique bayésienne", cv)
+        self.assertNotIn("- Formulé des modèles bayésiens", cv)
+        self.assertNotIn("Réalisé le projet", cv)
+        self.assertNotIn("Projet personnel", cv)
         self.assertNotIn("Exercices R", cv)
+
+    def test_biostatistics_projects_show_verified_actions_without_repeated_personal_labels(self):
+        projects = [
+            next(item for item in candidatures_app.PROJECT_SEEDS if item["slug"] == slug)
+            for slug in (
+                "statistiques-grande-dimension",
+                "detection-qtl-r",
+                "pbc-rstan-survival",
+            )
+        ]
+        offer_text = "Analyse de données omiques, détection de QTL et modèle de survie Weibull avec RStan."
+
+        cv = candidatures_app.inject_selected_projects(
+            "PROFIL\nBiostatisticien.", projects, offer_text
+        )
+
+        self.assertNotIn("Analysé en R des jeux de données omiques et de survie en grande dimension.", cv)
+        self.assertNotIn("Détecté des QTL avec des scripts R.", cv)
+        self.assertNotIn("Ajusté un modèle Weibull AFT tenant compte de la censure à droite.", cv)
+        self.assertNotIn("Projet personnel", cv)
+        self.assertNotIn("Réalisé le projet", cv)
+        for line in cv.splitlines():
+            if line.startswith("- Compétences :"):
+                self.assertLessEqual(len(line.split(",")), 5)
 
     def test_quantdashboard_is_selected_for_relevant_offer_and_added_to_cv_context(self):
         response = self.post_form("/applications", data={
@@ -401,15 +583,62 @@ class ApplicationTests(unittest.TestCase):
                 application,
                 selected_projects=projects,
             )
-            self.assertIn("PROJETS PERSONNELS SÉLECTIONNÉS", prompt)
+            self.assertIn("PROJETS SÉLECTIONNÉS", prompt)
             self.assertIn("Le jeu ne contient pas de pannes labellisées", prompt)
 
-            cv = candidatures_app.inject_selected_projects("PROFIL\nData analyst.", projects)
+            cv = candidatures_app.inject_selected_projects(
+                "PROFIL\nData analyst.", projects, application["job_description"]
+            )
             self.assertIn("PROJETS", cv)
-            self.assertIn("Projet personnel", cv)
-            self.assertIn("alertes candidates", cv)
+            self.assertNotIn("Projet personnel", cv)
+            self.assertIn("Compétences :", cv)
             self.assertNotIn("PROJETS\nSolarWatch\nUn résultat inventé", cv)
             self.assertLessEqual(len(projects), 2)
+
+    def test_parker_project_hides_confidential_figures_and_uses_past_tense(self):
+        project = next(
+            item for item in candidatures_app.PROJECT_SEEDS
+            if item["slug"] == "prevision-ventes-multi-sites"
+        )
+        project = dict(project)
+        project["highlights"] = "\n".join(project["highlights"])
+
+        self.assertNotIn("six sites", project["summary"])
+        prompt_context = candidatures_app.project_prompt_context([project])
+        self.assertIn("données internes non publics", prompt_context)
+        self.assertIn("Ne reprends aucun chiffre", prompt_context)
+        self.assertNotIn("six sites", prompt_context)
+        self.assertNotIn("Comparaison d'un réseau de neurones", prompt_context)
+
+        cv = candidatures_app.inject_selected_projects("PROFIL\nAnalyste.", [project])
+        self.assertIn("Projet professionnel", cv)
+        self.assertIn("- Compétences :", cv)
+        self.assertNotIn("- Contribué à un projet d'analyse et de prévision", cv)
+        self.assertNotIn("six sites", cv)
+        self.assertNotIn("Prévisions téléchargeables", cv)
+
+    def test_cv_past_tense_and_parker_confidentiality_are_enforced(self):
+        cv = (
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "DATA ANALYST 04/2026 - 09/2026\nParker Aerospace\n"
+            "- Prévoir les ventes de six sites : extraction SQL sur DB2.\n"
+            "DATA ANALYST 10/2025 - 03/2026\nUniversité d'Angers\n"
+            "- Réaliser des analyses ANOVA multifactorielles.\n"
+            "PROJETS\nTableau de bord\nProjet personnel\n"
+            "- Concevoir un rapport Power BI pour explorer des transactions.\n"
+        )
+
+        prepared = candidatures_app.prepare_cv_text(cv)
+
+        self.assertIn("- Prévu les ventes multi-sites : extraction SQL sur DB2.", prepared)
+        self.assertIn("- Réalisé des analyses ANOVA multifactorielles.", prepared)
+        self.assertIn(
+            "- Conçu un rapport Power BI et exploré des transactions.",
+            prepared,
+        )
+        self.assertNotIn("J'ai", prepared)
+        self.assertNotIn("Ai ", prepared)
+        self.assertNotIn("six sites", prepared)
 
     def test_cv_includes_both_selected_projects_in_the_original_layout(self):
         projects = [
@@ -446,7 +675,8 @@ class ApplicationTests(unittest.TestCase):
             "PROFIL\nData analyst.\nFORMATION\nMaster Data", projects
         )
         self.assertIn("Projet le plus pertinent", content)
-        self.assertIn("C-index de 0,71 sur test chronologique", content)
+        self.assertNotIn("C-index de 0,71 sur test chronologique", content)
+        self.assertIn("- Compétences : Python, pandas, LSTM", content)
         self.assertIn("https://github.com/example/solar", content)
         self.assertIn("Projet secondaire", content)
         self.assertIn("Projet statistique", content)
@@ -459,6 +689,7 @@ class ApplicationTests(unittest.TestCase):
         )
         self.assertIn(r"\cvsection{Projets}", source)
         self.assertIn(r"\href{\detokenize{https://github.com/example/solar}}", source)
+        self.assertIn("{Code sur GitHub}", source)
         self.assertIn("Projet secondaire", source)
         self.assertIn("Projet statistique", source)
         self.assertIn("Projet supplémentaire", source)
@@ -776,12 +1007,8 @@ class ApplicationTests(unittest.TestCase):
                 candidatures_app.get_application(application_id)["cv_draft"],
                     "PROFIL\nAnalyste.\n\nPROJETS\n"
                     "Tableau de bord Power BI - transactions en Inde\n"
-                    "Projet personnel\n"
-                    "- Rapport interactif orienté métier pour explorer les montants "
-                    "de transactions par secteur, genre, État, année et âge.\n"
-                    "- Technologies : Power BI, conception de tableaux de bord, "
-                    "visualisation de données, analyse métier, Power Automate, "
-                    "automatisation de l'actualisation",
+                    "- Compétences : Power BI, conception de tableaux de bord, "
+                    "visualisation de données, analyse métier, Power Automate",
                 )
 
     def test_copilot_generation_requires_consent_and_uses_selected_provider(self):
@@ -1011,9 +1238,192 @@ class ApplicationTests(unittest.TestCase):
 
         html = self.client.get("/").get_data(as_text=True)
 
-        self.assertIn("Compatibilité ATS", html)
-        self.assertIn("67 % couverts", html)
+        self.assertIn("Repérage lexical", html)
+        self.assertIn("Mots-clés documentés · 67 %", html)
         self.assertIn("Snowflake", html)
+
+    def test_application_hook_is_saved_and_included_in_cv_prompt(self):
+        self.post_form("/profile", data={"resume_source": "Data analyst, Python, SQL."})
+        self.post_form("/applications", data={
+            "company": "Exemple", "position": "Data Analyst",
+            "job_description": "Python et SQL.",
+        })
+        with candidatures_app.app.app_context():
+            application_id = candidatures_app.get_db().execute(
+                "SELECT id FROM applications"
+            ).fetchone()["id"]
+
+        response = self.post_form(
+            f"/applications/{application_id}/hook",
+            data={"target_hook": "Data Analyst orienté analyse statistique et décision."},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        with candidatures_app.app.app_context():
+            application = candidatures_app.get_application(application_id)
+            prompt = candidatures_app.build_prompt(
+                "cv", candidatures_app.get_profile(), application, language="fr"
+            )
+
+        self.assertEqual(
+            application["target_hook"],
+            "Data Analyst orienté analyse statistique et décision.",
+        )
+        self.assertIn("Data Analyst orienté analyse statistique et décision.", prompt)
+        self.assertIn("Accroche proposée ou validée par le candidat", prompt)
+
+    def test_application_hook_suggestions_are_generated_and_shown(self):
+        base_cv = (
+            "PROFIL\nAnalyste de données orienté modélisation statistique.\n"
+            "EXPERIENCES PROFESSIONNELLES\nData Analyst\nExemple SA\n"
+            "- J'ai analysé des données avec Python et SQL.\n"
+            "Compétences : Python, SQL\n"
+            "FORMATION\nMaster en statistique | Université Exemple | 2024 - 2026"
+        )
+        self.post_form("/profile", data={"resume_source": base_cv, "base_cv": base_cv})
+        self.post_form("/applications", data={
+            "company": "Exemple", "position": "Data Analyst",
+            "job_description": "Analyser des données avec Python et SQL.",
+        })
+        with candidatures_app.app.app_context():
+            application_id = candidatures_app.get_db().execute(
+                "SELECT id FROM applications"
+            ).fetchone()["id"]
+            project_id = candidatures_app.get_db().execute(
+                "SELECT id FROM projects WHERE title LIKE 'Tableau de bord Power BI%'"
+            ).fetchone()["id"]
+        self.post_form(
+            f"/applications/{application_id}/projects",
+            data={"project_ids": [str(project_id)], "primary_project_id": str(project_id)},
+        )
+
+        with patch("app.generate_with_ollama") as generate:
+            response = self.post_form(
+                f"/applications/{application_id}/hooks/suggest", data={"language": "fr"}
+            )
+
+        self.assertEqual(response.status_code, 302)
+        generate.assert_not_called()
+        with candidatures_app.app.app_context():
+            application = candidatures_app.get_application(application_id)
+            suggestions = json.loads(application["hook_suggestions"])
+            self.assertEqual(len(suggestions), 3)
+            self.assertTrue(any("Data Analyst" in suggestion for suggestion in suggestions))
+            self.assertTrue(any("Python" in suggestion and "SQL" in suggestion for suggestion in suggestions))
+            self.assertTrue(all("J'ai" not in suggestion and "Ai " not in suggestion and "Je " not in suggestion for suggestion in suggestions))
+            self.assertTrue(all(not suggestion.startswith("Suis ") for suggestion in suggestions))
+
+        html = self.client.get(f"/?selected={application_id}").get_data(as_text=True)
+        self.assertIn(suggestions[0], html)
+        self.assertIn("Choisir cette accroche", html)
+        self.assertIn("Proposer 3 accroches avec Copilot", html)
+        self.assertIn("J’accepte d’envoyer mon CV de base", html)
+        self.post_form(
+            f"/applications/{application_id}/hook",
+            data={"target_hook": suggestions[0]},
+        )
+        with patch("app.generate_with_ollama") as generate:
+            response = self.post_form(
+                f"/applications/{application_id}/draft/from-base", data={}
+            )
+        self.assertEqual(response.status_code, 302)
+        generate.assert_not_called()
+        with candidatures_app.app.app_context():
+            cv_draft = candidatures_app.get_application(application_id)["cv_draft"]
+        self.assertIn(suggestions[0], cv_draft)
+
+    def test_hook_suggestions_are_concise_relevant_and_nonredundant(self):
+        base_cv = (
+            "PROFIL\nAnalyste Data & IA - Data Analyst formé en data sciences et en ingénierie statistique. "
+            "Expérience en analyse décisionnelle, reporting et valorisation de données dans des contextes industriels.\n"
+            "EXPERIENCES PROFESSIONNELLES\nDATA ANALYST & BI SPECIALIST\nParker Aerospace\n"
+            "- Prévoir les ventes de six sites : extraction et jointures SQL sur DB2, comparaison d'un réseau de neurones (PyTorch), de Gradient Boosting et d'une régression pénalisée.\n"
+            "Compétences : SQL, DB2, PyTorch\n"
+            "COMPETENCES TECHNIQUES\nPower BI, Python, SQL, PyTorch"
+        )
+        application = {
+            "position": "Analyste Data & IA",
+            "company": "Parker Aerospace",
+            "location": "",
+            "job_description": "Analyse décisionnelle, reporting, SQL, Power BI et PyTorch.",
+        }
+        experiences = candidatures_app.parse_base_experiences(base_cv)
+        suggestions = candidatures_app.build_base_hook_suggestions(
+            application,
+            base_cv,
+            experiences,
+            [{
+                "title": "Tableau de bord Power BI - transactions en Inde",
+                "summary": "Rapport interactif orienté métier pour explorer les montants de transactions.",
+                "description": "",
+                "skills": "Power BI",
+                "keywords": "reporting",
+                "highlights": "",
+                "slug": "tableau-de-bord-power-bi-transactions",
+            }],
+        )
+
+        self.assertEqual(len(suggestions), 3)
+        self.assertEqual(len(set(suggestions)), 3)
+        self.assertTrue(all(len(suggestion.split()) <= 35 for suggestion in suggestions))
+        self.assertTrue(all("|" not in suggestion for suggestion in suggestions))
+        self.assertTrue(all(suggestion.endswith((".", "!", "?")) for suggestion in suggestions))
+        self.assertFalse(any("Projet pertinent :" in suggestion for suggestion in suggestions))
+        self.assertNotIn("Analyste Data & IA - Data Analyst", suggestions[0])
+        self.assertFalse(any("six sites" in suggestion.lower() for suggestion in suggestions))
+        self.assertIn("SQL", " ".join(suggestions))
+        self.assertIn("Power BI", " ".join(suggestions))
+        self.assertTrue(any("Data Analyst & BI Specialist" in suggestion for suggestion in suggestions))
+        self.assertTrue(any("Tableau de bord Power BI" in suggestion for suggestion in suggestions))
+
+    def test_copilot_hook_suggestions_require_consent_and_use_the_offer(self):
+        base_cv = (
+            "PROFIL\nData Analyst formé en statistique.\n"
+            "EXPERIENCES PROFESSIONNELLES\nData Analyst\nExemple SA\n"
+            "- Ai analysé des données avec Python et SQL.\n"
+            "Compétences : Python, SQL"
+        )
+        self.post_form("/profile", data={"resume_source": base_cv, "base_cv": base_cv})
+        self.post_form("/applications", data={
+            "company": "Exemple", "position": "Data Analyst",
+            "job_description": "Analyse de données avec Python et SQL.",
+        })
+        with candidatures_app.app.app_context():
+            application_id = candidatures_app.get_db().execute(
+                "SELECT id FROM applications"
+            ).fetchone()["id"]
+
+        with patch("app.generate_with_copilot") as copilot:
+            self.post_form(
+                f"/applications/{application_id}/hooks/suggest",
+                data={"provider": "copilot"},
+            )
+        copilot.assert_not_called()
+        with candidatures_app.app.app_context():
+            application = candidatures_app.get_application(application_id)
+            self.assertEqual(json.loads(application["hook_suggestions"]), [])
+
+        generated = (
+            "1. Data Analyst formé en statistique, maîtrise Python et SQL.\n"
+            "2. Ai analysé des données avec Python et SQL.\n"
+            "3. Ai construit un tableau de bord interactif avec Power BI."
+        )
+        with patch("app.generate_with_copilot", return_value=generated) as copilot:
+            response = self.post_form(
+                f"/applications/{application_id}/hooks/suggest",
+                data={"provider": "copilot", "allow_cloud": "yes"},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        prompt = copilot.call_args.args[0]
+        self.assertIn("Analyse de données avec Python et SQL", prompt)
+        self.assertIn("Data Analyst formé en statistique", prompt)
+        with candidatures_app.app.app_context():
+            suggestions = json.loads(
+                candidatures_app.get_application(application_id)["hook_suggestions"]
+            )
+        self.assertEqual(len(suggestions), 3)
+        self.assertTrue(all("|" not in suggestion and "J'ai" not in suggestion and "Ai " not in suggestion for suggestion in suggestions))
 
     def test_spontaneous_application_without_offer_ranks_projects_and_builds_prompt(self):
         self.post_form("/profile", data={"resume_source": "Statisticien, R, analyse de survie."})
@@ -1040,7 +1450,7 @@ class ApplicationTests(unittest.TestCase):
         self.assertEqual(ranked[0]["match_score"], 100)
         self.assertIn("CANDIDATURE SPONTANEE", prompt)
         html = self.client.get("/").get_data(as_text=True)
-        self.assertIn("Compatibilité ATS", html)
+        self.assertIn("Repérage lexical", html)
         self.assertNotIn("disabled>Générer le brouillon", html)
 
     def test_offer_text_wins_over_spontaneous_domain(self):
@@ -1053,6 +1463,90 @@ class ApplicationTests(unittest.TestCase):
                 "SELECT * FROM applications"
             ).fetchone()
         self.assertEqual(application["job_description"], "Offre réelle : Power BI.")
+
+    def test_cv_domain_recommendation_prioritizes_title_and_detects_ambiguity(self):
+        recommend = candidatures_app.recommend_cv_domain
+        self.assertEqual(recommend("Data Scientist", "Power BI, reporting et SQL"), "datascience")
+        self.assertEqual(recommend("Data Analyst", "Python, machine learning"), "bi")
+        self.assertEqual(recommend("Biostatisticien", "analyse de données de santé"), "biostat")
+        self.assertEqual(recommend("Data Scientist en océanographie", "Python"), "ocean")
+        self.assertEqual(recommend("Statisticien en bioinformatique", "Python"), "biostat")
+        self.assertEqual(recommend("Statisticien", "modélisation"), "statistics")
+        self.assertEqual(recommend("Ingénieur", "océanographie et données marines"), "ocean")
+        self.assertIsNone(recommend("Ingénieur", "Python et SQL"))
+        self.assertIsNone(recommend("Data Analyst et Data Scientist", ""))
+
+    def test_domain_templates_are_readable_as_cv_sections(self):
+        templates = candidatures_app.load_cv_domain_templates()
+        self.assertEqual(set(templates), set(candidatures_app.CV_DOMAIN_TEMPLATES))
+        for content in templates.values():
+            self.assertIn("PROFIL\n", content)
+            self.assertIn("EXPERIENCES PROFESSIONNELLES\n", content)
+            self.assertEqual(len(candidatures_app.parse_base_experiences(content)), 4)
+            self.assertNotIn("**", content)
+        self.assertIn("Microsoft Forms", templates["bi"])
+        self.assertIn("mars 2026", templates["biostat"])
+
+    def test_missing_domain_templates_fall_back_only_for_automatic_selection(self):
+        application = {"position": "Data Analyst", "job_description": "Power BI"}
+        missing = Path(self.temp_dir.name) / "missing.md"
+        with patch.object(candidatures_app, "CV_DOMAIN_FILE", missing):
+            self.assertEqual(candidatures_app.resolve_cv_domain_template(application, "auto"), "")
+            self.assertIsNone(candidatures_app.resolve_cv_domain_template(application, "bi"))
+
+    def test_domain_cv_selection_builds_selected_template_and_respects_experience_choices(self):
+        base = (
+            "PROFIL\nProfil général.\nEXPERIENCES PROFESSIONNELLES\n"
+            "Data Analyst 04/2026 - 09/2026\nParker Aerospace\n- Rapports.\n"
+            "Data Analyst 10/2025 - 03/2026\nUniversité d'Angers\n- Analyses.\n"
+            "Data Scientist 03/2025 - 09/2025\nPOKAPOK & IMT Atlantique\n- Modèles.\n"
+            "Statisticien 02/2021 - 08/2022\nKara Ville - CDI\n- Budgets.\n"
+            "FORMATION\nMaster Data Sciences"
+        )
+        self.post_form("/profile", data={"resume_source": base, "base_cv": base})
+        self.post_form("/applications", data={
+            "company": "Exemple", "position": "Data Analyst", "job_description": "Power BI et reporting",
+        })
+        with candidatures_app.app.app_context():
+            application = candidatures_app.get_db().execute("SELECT * FROM applications").fetchone()
+            application_id = application["id"]
+            choices = candidatures_app.ensure_application_experience_choices(application, base)
+            selected = [choice["experience_key"] for choice in choices if "Parker" not in choice["organisation"]]
+            candidatures_app.save_application_experience_selection(application, choices, selected)
+
+        page = self.client.get(f"/?selected={application_id}").get_data(as_text=True)
+        self.assertIn("Automatique : Data Analyst / BI", page)
+        self.post_form(f"/applications/{application_id}/draft/from-base", {"cv_domain": "auto"})
+        with candidatures_app.app.app_context():
+            draft = candidatures_app.get_application(application_id)["cv_draft"]
+        self.assertIn("Curieux et agile", draft)
+        self.assertNotIn("Parker Aerospace", draft)
+        self.assertIn("POKAPOK", draft)
+
+        self.post_form(f"/applications/{application_id}/draft/from-base", {"cv_domain": "biostat"})
+        with candidatures_app.app.app_context():
+            draft = candidatures_app.get_application(application_id)["cv_draft"]
+        self.assertIn("génétique statistique", draft)
+        self.assertNotIn("Curieux et agile", draft)
+
+    def test_model_generation_receives_chosen_domain_cv(self):
+        base = "PROFIL\nProfil général.\nEXPERIENCES PROFESSIONNELLES\nAnalyste\nParker Aerospace\n- Rapports."
+        self.post_form("/profile", data={"resume_source": base, "base_cv": base})
+        self.post_form("/applications", data={
+            "company": "Exemple", "position": "Data Scientist", "job_description": "Python et machine learning",
+        })
+        with candidatures_app.app.app_context():
+            application_id = candidatures_app.get_db().execute("SELECT id FROM applications").fetchone()["id"]
+        generated = "PROFIL\nProfil générique.\nEXPERIENCES PROFESSIONNELLES\nAnalyste\nParker Aerospace\n- Rapports."
+        with patch("app.generate_with_free_api", return_value=generated) as model:
+            self.post_form(f"/applications/{application_id}/draft", {
+                "kind": "cv", "provider": "api", "allow_cloud": "yes", "language": "fr", "cv_domain": "bi",
+            })
+        self.assertIn("Microsoft Forms", model.call_args.args[0])
+        self.assertIn("CV ciblé choisi", model.call_args.args[0])
+        with candidatures_app.app.app_context():
+            draft = candidatures_app.get_application(application_id)["cv_draft"]
+        self.assertIn("Curieux et agile", draft)
 
     def test_profile_variant_is_chosen_from_offer_and_hidden_from_cv(self):
         base = (
@@ -1176,13 +1670,17 @@ class ApplicationTests(unittest.TestCase):
             application_id = candidatures_app.get_db().execute(
                 "SELECT id FROM applications"
             ).fetchone()["id"]
+        self.post_form(
+            f"/applications/{application_id}/hook",
+            data={"target_hook": "Data Scientist orienté modélisation prédictive."},
+        )
         with patch("app.generate_with_ollama") as model:
             response = self.post_form(f"/applications/{application_id}/draft/from-base", data={})
         self.assertEqual(response.status_code, 302)
         model.assert_not_called()
         with candidatures_app.app.app_context():
             draft = candidatures_app.get_application(application_id)["cv_draft"]
-        self.assertIn("Statisticien orienté données.", draft)
+        self.assertIn("Data Scientist orienté modélisation prédictive.", draft)
         self.assertIn("POKAPOK", draft)
 
         self.post_form(
@@ -1332,7 +1830,7 @@ class ApplicationTests(unittest.TestCase):
     def test_long_project_title_is_rendered_as_entry_header(self):
         title = "Classification de l’activité humaine à partir de capteurs de smartphone (Human Activity Recognition)"
         output = candidatures_app.latex_entries(
-            [title, "Projet personnel", "- Résumé du projet.", "- Technologies : Python, SVM"],
+            [title, "Projet personnel", "- Résumé du projet.", "- Compétences : Python, SVM"],
             max_items=2, max_entries=1, max_header_chars=160,
         )
         self.assertTrue(output[0].startswith(r"\cventry"))
@@ -1428,7 +1926,8 @@ class ApplicationTests(unittest.TestCase):
         )
         self.assertIn("Use only English throughout the letter", english_prompt)
         self.assertIn("it is the controlling source for the letter", english_prompt)
-        self.assertIn("translate its descriptive title and details into English", english_prompt)
+        self.assertIn("Translate its descriptive title and details into English", english_prompt)
+        self.assertIn("never call a professional project personal", english_prompt)
         self.assertIn("140 to 180 words total", english_prompt)
 
     def test_letter_uses_primary_selected_project_as_offer_evidence(self):
@@ -1667,7 +2166,57 @@ class ApplicationTests(unittest.TestCase):
             pdf_text = PdfReader(candidatures_app.compile_latex(source)).pages[0].extract_text()
             self.assertIn("Dashboards", pdf_text)
 
-    def test_cv_prompt_and_layout_limit_experience_to_two_activities(self):
+    def test_cv_latex_uses_single_dashes_and_preserves_links(self):
+        profile = {"full_name": "Nom", "email": "", "phone": "", "location": ""}
+        application = {"position": "Data Scientist — recherche", "company": "Exemple"}
+        draft = (
+            "PROFIL\nModélisation— analyse et prévision -- évaluation.\n"
+            "EXPERIENCES PROFESSIONNELLES\nAnalyste 2025 – 2026\n"
+            "Exemple — Paris\n- Analyse—modélisation.\n"
+            "PROJETS\nModèle\n- Compétences : Python\n"
+            "- À consulter : https://example.com/a--b\n"
+            "FORMATION\n- Master ; Université ; 2023 – 2025\n"
+        )
+        source = candidatures_app.make_cv_latex(profile, application, draft)
+        self.assertIn("DATA SCIENTIST - RECHERCHE", source)
+        self.assertIn("Modélisation- analyse et prévision - évaluation.", source)
+        self.assertIn(r"\cventry{Analyste}{Exemple - Paris}{2025 - 2026}", source)
+        self.assertIn(r"\ifstrempty{#2}{}{ - #2}", source)
+        self.assertIn("https://example.com/a--b", source)
+        self.assertNotIn("—", source)
+        self.assertNotIn("–", source)
+        self.assertEqual(candidatures_app.normalize_dashes("Commande --option"), "Commande --option")
+        if candidatures_app.shutil.which("xelatex"):
+            pdf = PdfReader(candidatures_app.compile_latex(source))
+            text = " ".join(page.extract_text() or "" for page in pdf.pages)
+            self.assertNotIn("—", text)
+            self.assertNotIn("–", text)
+            uris = [annotation.get_object().get("/A", {}).get("/URI", "")
+                    for page in pdf.pages for annotation in page.get("/Annots", [])]
+            self.assertIn("https://example.com/a--b", uris)
+
+    def test_cv_pdf_and_docx_use_single_dashes(self):
+        profile = {"full_name": "Nom", "email": "", "phone": "", "location": ""}
+        application = {"position": "Data Scientist — recherche", "company": "Exemple"}
+        draft = (
+            "EXPERIENCES PROFESSIONNELLES\nAnalyste 2025 – 2026\n"
+            "Entreprise — Paris\n- Analyse—modélisation.\n"
+            "FORMATION\nMaster 2023 – 2025\nUniversité\n"
+        )
+        pdf = PdfReader(candidatures_app.make_pdf(profile, application, draft, "cv"))
+        text = " ".join(page.extract_text() or "" for page in pdf.pages)
+        self.assertIn("DATA SCIENTIST - RECHERCHE", text)
+        self.assertIn("Entreprise - Paris", text)
+        self.assertIn("Master - Université", text)
+        self.assertNotIn("—", text)
+        self.assertNotIn("–", text)
+        document = Document(candidatures_app.make_cv_docx(profile, application, draft))
+        text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+        self.assertIn("Entreprise - Paris", text)
+        self.assertNotIn("—", text)
+        self.assertNotIn("–", text)
+
+    def test_cv_prompt_and_layout_limit_experience_to_three_activities(self):
         profile = {
             "full_name": "Nom", "email": "", "phone": "", "location": "",
             "resume_source": "SQL, Python, Power BI",
@@ -1677,7 +2226,7 @@ class ApplicationTests(unittest.TestCase):
             "location": "", "job_description": "SQL et Power BI.",
         }
         prompt = candidatures_app.build_prompt("cv", profile, application)
-        self.assertIn("au plus deux puces courtes", prompt)
+        self.assertIn("trois puces maximum", prompt)
         self.assertIn("les expériences documentées les plus pertinentes", prompt)
         draft = (
             "EXPERIENCES PROFESSIONNELLES\nDATA ANALYST\nACME\n2024 – 2025\n"
@@ -1692,6 +2241,383 @@ class ApplicationTests(unittest.TestCase):
         self.assertNotIn(r"\item Activité quatre", source)
         self.assertNotIn(r"\cvsection{Compétences clés}", source)
         self.assertNotIn(r"\cvsection{Aptitudes}", source)
+
+    def test_cv_layout_renders_compact_technical_skills(self):
+        profile = {
+            "full_name": "Nom",
+            "email": "",
+            "phone": "",
+            "location": "",
+        }
+        application = {
+            "position": "Data Scientist",
+            "company": "Exemple",
+            "job_description": "Python, SQL et Docker.",
+        }
+        draft = (
+            "PROFIL\nData Scientist.\n"
+            "COMPETENCES TECHNIQUES\n"
+            "Data et BI : Python, SQL, Power BI\n"
+            "Statistiques et ML : R, scikit-learn, PyTorch\n"
+            "MLOps : Docker, MLflow, Azure DevOps\n"
+        )
+
+        source = candidatures_app.make_cv_latex(profile, application, draft)
+
+        self.assertIn(r"\cvsection{Compétences techniques}", source)
+        self.assertIn(r"Python", source)
+        self.assertIn(r"SQL", source)
+        self.assertIn(r"Docker", source)
+
+    def test_cv_layout_wraps_long_experience_titles_before_dates(self):
+        profile = {
+            "full_name": "Nom",
+            "email": "",
+            "phone": "",
+            "location": "",
+        }
+        application = {
+            "position": "Data Scientist",
+            "company": "Exemple",
+            "job_description": "Statistiques.",
+        }
+        draft = (
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "DATA ANALYST, GÉNÉTIQUE STATISTIQUE ET BIOINFORMATIQUE 10/2025 - 03/2026\n"
+            "Université d'Angers\n"
+            "- Analyse statistique.\n"
+        )
+
+        source = candidatures_app.make_cv_latex(profile, application, draft)
+
+        self.assertIn(r"\begin{minipage}[t]{0.72\linewidth}\raggedright", source)
+        self.assertIn(r"\begin{minipage}[t]{0.26\linewidth}\raggedleft", source)
+
+    def test_cv_docx_has_readable_font_and_right_aligned_separate_dates(self):
+        profile = {"full_name": "Nom", "email": "", "phone": "", "location": ""}
+        draft = (
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "Data Analyst avr. 2026 - sept. 2026\nParker Aerospace\n- Rapports.\n"
+            "Statisticien fév. 2021 - août 2022\nKara Ville\n- Analyses.\n"
+        )
+        document = Document(candidatures_app.make_cv_docx(profile, {"position": "Analyste", "company": "X"}, draft))
+        self.assertEqual(document.styles["Normal"].font.size.pt, 12)
+        entries = [paragraph for paragraph in document.paragraphs if "\t" in paragraph.text]
+        self.assertEqual(len(entries), 2)
+        for paragraph in entries:
+            self.assertEqual(paragraph.paragraph_format.space_before.pt, 8)
+            self.assertEqual(paragraph.paragraph_format.tab_stops[0].alignment, candidatures_app.WD_TAB_ALIGNMENT.RIGHT)
+        self.assertEqual(entries[0].text, "Data Analyst\tavr. 2026 - sept. 2026")
+
+    def test_cv_layout_moves_stage_label_next_to_employer(self):
+        profile = {
+            "full_name": "Nom",
+            "email": "",
+            "phone": "",
+            "location": "",
+        }
+        application = {"position": "Data Scientist", "company": "Exemple"}
+        draft = (
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "DATA SCIENTIST (STAGE) 03/2025 - 09/2025\n"
+            "POKAPOK & IMT Atlantique\n"
+            "- Conception de modèles MLP et RNN.\n"
+        )
+
+        source = candidatures_app.make_cv_latex(profile, application, draft)
+
+        self.assertIn(
+            r"\cventry{DATA SCIENTIST}{POKAPOK \& IMT Atlantique | Stage}{03/2025 - 09/2025}",
+            source,
+        )
+        self.assertNotIn(r"\cventry{DATA SCIENTIST (STAGE)}", source)
+
+    def test_cv_inline_employer_is_separated_from_job_and_dates(self):
+        entries = candidatures_app.latex_entries([
+            "Data Analyst & BI Specialist — Parker Aerospace (04/2026 – 09/2026)",
+            "- Production des indicateurs.",
+        ])
+        self.assertIn(
+            r"\cventry{Data Analyst \& BI Specialist}{Parker Aerospace}{04/2026 - 09/2026}",
+            entries,
+        )
+        stage_entries = candidatures_app.latex_entries([
+            "Data Scientist (stage) — POKAPOK (03/2025 – 09/2025)", "- Modélisation."
+        ])
+        self.assertIn(r"\cventry{Data Scientist}{POKAPOK | Stage}{03/2025 - 09/2025}", stage_entries)
+        separate_entries = candidatures_app.latex_entries([
+            "Data Scientist - stage 03/2025 - 09/2025", "POKAPOK", "- Modélisation."
+        ])
+        self.assertIn(r"\cventry{Data Scientist}{POKAPOK | Stage}{03/2025 - 09/2025}", separate_entries)
+
+    def test_cv_inline_headers_are_sorted_and_rendered_in_each_format(self):
+        profile = {"full_name": "Nom", "email": "", "phone": "", "location": ""}
+        application = {"position": "Data Scientist", "company": "Exemple"}
+        draft = (
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "Data Scientist (stage) — POKAPOK (03/2025 – 09/2025)\n- Analyse.\n"
+            "Data Analyst — Parker Aerospace (04/2026 – 09/2026)\n- Reporting.\n"
+            "FORMATION\n- Master Data Sciences (2025 - 2026, Université d'Angers)\n"
+        )
+        sorted_draft = candidatures_app.sort_cv_experience_sections(draft)
+        self.assertLess(sorted_draft.index("Parker"), sorted_draft.index("POKAPOK"))
+        source = candidatures_app.make_cv_latex(profile, application, draft)
+        self.assertIn(r"\cventry{Data Scientist}{POKAPOK | Stage}{03/2025 - 09/2025}", source)
+        self.assertIn(r"\raggedright\textbullet\enspace", source)
+        self.assertIn(r"\begin{itemize}\color{black}", source)
+        document = Document(candidatures_app.make_cv_docx(profile, application, draft))
+        text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+        self.assertIn("Data Scientist\t03/2025 - 09/2025\nPOKAPOK | Stage", text)
+        self.assertEqual(document.styles["Normal"].font.color.rgb, candidatures_app.RGBColor(0, 0, 0))
+        pdf = PdfReader(candidatures_app.make_pdf(profile, application, draft, "cv"))
+        text = "\n".join(page.extract_text() for page in pdf.pages)
+        self.assertLess(text.index("Parker Aerospace"), text.index("POKAPOK | Stage"))
+        self.assertEqual(candidatures_app.pdf_styles(cv=True)["body"].textColor, candidatures_app.colors.black)
+
+    def test_cv_exports_use_only_confirmed_contract_types(self):
+        base = (
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "Analyste (STAGE) 04/2026 - 09/2026\nParker Aerospace\n- Rapports.\n"
+            "Statisticien 02/2021 - 08/2022\nKara Ville - CDI\n- Analyses.\n"
+        )
+        profile = {"full_name": "Nom", "email": "", "phone": "", "location": "", "base_cv": base}
+        application = {"position": "Analyste", "company": "Exemple"}
+        draft = (
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "Analyste — Parker Aerospace (04/2026 – 09/2026)\n- Rapports.\n"
+            "Statisticien fév. 2021 - août 2022\nKara Ville, Togo\n- Analyses.\n"
+            "Chercheur 2020 - 2021\nAutre entreprise\n- Recherche.\n"
+        )
+        source = candidatures_app.make_cv_latex(profile, application, draft)
+        self.assertIn(r"\cventry{Analyste}{Parker Aerospace | Stage}{04/2026 - 09/2026}", source)
+        self.assertIn(r"\cventry{Statisticien}{Kara Ville, Togo | CDI}{fév. 2021 - août 2022}", source)
+        self.assertIn(r"\cventry{Chercheur}{Autre entreprise}{2020 - 2021}", source)
+        document = Document(candidatures_app.make_cv_docx(profile, application, draft))
+        text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+        self.assertIn("Parker Aerospace | Stage", text)
+        self.assertIn("Kara Ville, Togo | CDI", text)
+        pdf = PdfReader(candidatures_app.make_pdf(profile, application, draft, "cv"))
+        text = "\n".join(page.extract_text() for page in pdf.pages)
+        self.assertIn("Parker Aerospace | Stage", text)
+        self.assertIn("Kara Ville, Togo | CDI", text)
+
+    def test_cv_hyphen_in_job_title_is_not_mistaken_for_employer(self):
+        profile = {"full_name": "Nom", "email": "", "phone": "", "location": ""}
+        application = {"position": "Biostatisticien", "company": "Exemple"}
+        draft = (
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "Data Analyst, génétique statistique - bioinformatique oct. 2025 - mars 2026\n"
+            "Université d'Angers\n- Analyse génétique.\n"
+        )
+        document = Document(candidatures_app.make_cv_docx(profile, application, draft))
+        text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+        self.assertIn("génétique statistique - bioinformatique\toct. 2025 - mars 2026\nUniversité d'Angers", text)
+        pdf = PdfReader(candidatures_app.make_pdf(profile, application, draft, "cv"))
+        text = "\n".join(page.extract_text() for page in pdf.pages)
+        self.assertIn("génétique statistique - bioinformatique", text)
+        self.assertIn("Université d'Angers", text)
+
+    def test_cv_layout_uses_exact_a4_typography_and_entry_spacing(self):
+        source = candidatures_app.make_cv_latex(
+            {"full_name": "Nom", "email": "", "phone": "", "location": ""},
+            {"position": "Data Analyst", "company": "Exemple"},
+            "PROFIL\nAnalyste.",
+        )
+
+        self.assertIn(
+            r"\usepackage[a4paper,left=1.2cm,right=1.2cm,"
+            r"top=0.9cm,bottom=0.9cm]{geometry}",
+            source,
+        )
+        self.assertIn(r"\setmainfont{Times New Roman}", source)
+        self.assertIn(r"\fontsize{12.0}{15.0}\selectfont", source)
+        self.assertIn(r"\fontsize{12}{14}\selectfont", source)
+        self.assertIn(r"\fontsize{12.0}{14.2}\selectfont", source)
+        self.assertIn(r"\newcommand{\cventry}[3]{\vspace{8.0pt}", source)
+
+    def test_cv_contact_details_use_larger_font_without_changing_letter(self):
+        profile = {
+            "full_name": "Nom", "email": "nom@example.com", "phone": "+33123456789",
+            "location": "Angers", "linkedin_url": "https://linkedin.com/in/example",
+            "portfolio_url": "https://example.com",
+        }
+        source = candidatures_app.make_cv_latex(
+            profile, {"position": "Statisticien", "company": "Exemple"}, "PROFIL\nStatisticien."
+        )
+        self.assertIn(r"{\fontsize{12}{14}\selectfont Angers", source)
+        self.assertIn("LinkedIn", source)
+        self.assertIn("Portfolio", source)
+        self.assertEqual(candidatures_app.pdf_styles(cv=True)["contact"].fontSize, 12)
+        self.assertEqual(candidatures_app.pdf_styles(cv=False)["contact"].fontSize, 9)
+
+    def test_cv_prompt_requires_structured_entries_and_past_tense_bullets(self):
+        prompt = candidatures_app.build_prompt(
+            "cv",
+            {
+                "full_name": "Nom",
+                "email": "",
+                "phone": "",
+                "location": "",
+                "resume_source": "Python.",
+            },
+            {
+                "position": "Data Analyst",
+                "company": "Exemple",
+                "location": "Caen",
+                "job_description": "Python.",
+            },
+            language="fr",
+        )
+
+        self.assertIn("Ne mets jamais le contrat dans l'intitulé du poste", prompt)
+        self.assertIn("INTITULÉ DU POSTE — DATES", prompt)
+        self.assertIn("Entreprise — Ville | Type de contrat", prompt)
+        self.assertIn("Diplôme — Établissement | Dates", prompt)
+        self.assertIn("participe passé directement, sans pronom ni auxiliaire", prompt)
+        self.assertIn("Aucun verbe à l'infinitif n'est autorisé", prompt)
+        self.assertIn("Chaque puce d'expérience doit provenir exclusivement", prompt)
+        self.assertIn("Pour Parker Aerospace, ne reprends aucun chiffre", prompt)
+        self.assertIn("contract_type", candidatures_app.CV_ENTRY_SCHEMA[
+            "properties"]["experiences"]["items"]["properties"]
+        )
+
+    def test_cv_parser_separates_contract_city_and_dates(self):
+        parsed = candidatures_app.parse_base_experiences(
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "DATA SCIENTIST (STAGE) 03/2025 - 09/2025\n"
+            "POKAPOK - Paris\n"
+            "- Analyse de données.\n"
+            "Compétences : Python, SQL\n"
+        )
+
+        self.assertEqual(parsed[0]["title"], "DATA SCIENTIST")
+        self.assertEqual(parsed[0]["company"], "POKAPOK")
+        self.assertEqual(parsed[0]["city"], "Paris")
+        self.assertEqual(parsed[0]["contract_type"], "Stage")
+        self.assertEqual(parsed[0]["dates"], "03/2025 - 09/2025")
+
+    def test_cv_layout_uses_readable_research_link(self):
+        profile = {
+            "full_name": "Nom",
+            "email": "",
+            "phone": "",
+            "location": "",
+        }
+        application = {"position": "Statisticien", "company": "Exemple"}
+        draft = (
+            "TRAVAUX DE RECHERCHE\n"
+            "- Travaux disponibles sur HAL : https://hal.science/hal-05757737/."
+        )
+
+        source = candidatures_app.make_cv_latex(profile, application, draft)
+
+        self.assertIn(
+            r"\href{\detokenize{https://hal.science/hal-05757737/}}"
+            r"{Article sur HAL}",
+            source,
+        )
+        self.assertNotIn(r"\url{https://hal.science/hal-05757737/}", source)
+
+    def test_cv_normalizes_control_character_bullets_from_pdf_extraction(self):
+        draft = (
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "DATA ANALYST 2025 - 2026\nACME\n"
+            "\x7f Mission extraite depuis un PDF.\n"
+            "Compétences : Python, SQL\n"
+        )
+        source = candidatures_app.make_cv_latex(
+            {"full_name": "Nom", "email": "", "phone": "", "location": ""},
+            {"position": "Data Analyst", "company": "Exemple"},
+            draft,
+        )
+
+        self.assertNotIn("\x7f", source)
+        self.assertIn(r"\item Mission extraite depuis un PDF.", source)
+
+    def test_fallback_pdf_preserves_cv_structure_and_section_rules(self):
+        profile = {
+            "full_name": "Nom",
+            "email": "nom@example.com",
+            "phone": "",
+            "location": "Angers",
+        }
+        content = (
+            "PROFIL\nStatisticien.\n"
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "DATA ANALYST 2025 - 2026\nACME\n"
+            "- Analyse de données.\n"
+            "Compétences : Python, SQL\n"
+        )
+        self.assertEqual(candidatures_app.pdf_styles(cv=True)["body"].fontSize, 12)
+
+        output = candidatures_app.make_pdf(
+            profile,
+            {"position": "Data Analyst", "company": "Exemple"},
+            content,
+            "cv",
+        )
+        page = PdfReader(output).pages[0]
+        text = page.extract_text() or ""
+
+        self.assertEqual(page.mediabox.width, 595.2756)
+        self.assertIn("EXPÉRIENCES PROFESSIONNELLES", text)
+        self.assertIn("DATA ANALYST", text)
+        self.assertIn("2025 - 2026", text)
+        self.assertIn("Compétences : Python, SQL", text)
+
+    def test_cv_fallback_pdf_uses_selected_font_size(self):
+        profile = {"full_name": "Nom", "email": "", "phone": "", "location": ""}
+        with patch("app.pdf_styles", wraps=candidatures_app.pdf_styles) as styles:
+            candidatures_app.make_pdf(
+                profile, {"position": "Statisticien", "company": "Exemple"},
+                "PROFIL\nStatisticien.", "cv", {"font": 13},
+            )
+        styles.assert_called_once_with(cv=True, font=13)
+
+    def test_cv_layout_renders_selected_projects(self):
+        profile = {
+            "full_name": "Nom",
+            "email": "",
+            "phone": "",
+            "location": "",
+        }
+        application = {"position": "Data Scientist", "company": "Exemple"}
+        projects = "\n".join(
+            f"PROJET {index}\nProjet personnel\n- Résultat {index}\n- Détail {index}"
+            for index in range(1, 4)
+        )
+
+        source = candidatures_app.make_cv_latex(
+            profile,
+            application,
+            f"PROJETS\n{projects}",
+        )
+
+        self.assertIn(r"\cventry{PROJET 1}", source)
+        self.assertIn(r"\cventry{PROJET 2}", source)
+        self.assertIn(r"\cventry{PROJET 3}", source)
+        self.assertNotIn(r"\item Détail 1", source)
+
+    def test_existing_cv_project_descriptions_are_compacted_for_all_exports(self):
+        profile = {"full_name": "Nom", "email": "", "phone": "", "location": ""}
+        application = {"position": "Biostatisticien", "company": "Exemple"}
+        draft = (
+            "PROJETS\nChallenge QRT - analyse de survie\n"
+            "- Analysé la survie dans un challenge.\n- Compétences : Python, survie\n"
+            "Glycémie simulée\n- Projet en cours : évaluation à développer.\n"
+            "- Compétences : R, biostatistique\n- À consulter : https://github.com/example/project\n"
+        )
+        compacted = candidatures_app.compact_cv_project_sections(draft)
+        self.assertNotIn("Analysé la survie", compacted)
+        self.assertIn("Glycémie simulée (en cours)", compacted)
+        self.assertIn("Compétences : R, biostatistique", compacted)
+        self.assertIn("https://github.com/example/project", compacted)
+        source = candidatures_app.make_cv_latex(profile, application, draft)
+        self.assertNotIn("Analysé la survie", source)
+        document = Document(candidatures_app.make_cv_docx(profile, application, draft))
+        self.assertNotIn("Analysé la survie", "\n".join(p.text for p in document.paragraphs))
+        pdf = PdfReader(candidatures_app.make_pdf(profile, application, draft, "cv"))
+        self.assertNotIn("Analysé la survie", "\n".join(page.extract_text() for page in pdf.pages))
 
     def test_cv_experiences_are_sorted_newest_to_oldest_across_formats(self):
         profile = {
@@ -1780,7 +2706,27 @@ class ApplicationTests(unittest.TestCase):
             2021 * 12 + 1,
         )
 
-    def test_cv_latex_splits_semicolon_education_and_fits_one_page(self):
+    def test_cv_experiences_with_abbreviated_french_months_are_sorted(self):
+        draft = (
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "Data Scientist mars 2025 - sept. 2025\nPOKAPOK\n- Mission.\n\n"
+            "Statisticien fév. 2021 - août 2022\nKara Ville\n- Mission.\n\n"
+            "Data Analyst oct. 2025 - mars 2026\n\nUniversité d'Angers\n- Mission.\n\n"
+            "Data Analyst & BI Specialist avr. 2026 - sept. 2026\nParker Aerospace\n- Mission.\n"
+        )
+        sorted_draft = candidatures_app.sort_cv_experience_sections(draft)
+        self.assertLess(sorted_draft.index("Parker"), sorted_draft.index("Université"))
+        self.assertLess(sorted_draft.index("Université"), sorted_draft.index("POKAPOK"))
+        self.assertLess(sorted_draft.index("POKAPOK"), sorted_draft.index("Kara"))
+        self.assertEqual(candidatures_app.date_part_start_month("fév. 2021"), 2021 * 12 + 2)
+        source = candidatures_app.make_cv_latex(
+            {"full_name": "Nom", "email": "", "phone": "", "location": ""},
+            {"position": "Biostatisticien", "company": "Exemple"}, draft,
+        )
+        self.assertIn(r"\cventry{Data Analyst \& BI Specialist}{Parker Aerospace}{avr. 2026 - sept. 2026}", source)
+        self.assertIn(r"\cventry{Data Analyst}{Université d'Angers}{oct. 2025 - mars 2026}", source)
+
+    def test_cv_latex_splits_semicolon_education(self):
         profile = {
             "full_name": "Moubarak LASSISSI",
             "location": "Angers",
@@ -1847,22 +2793,34 @@ LOGICIELS
 - Azure
 """
         source = candidatures_app.make_cv_latex(profile, application, draft)
-        self.assertIn(r"\cventry{MASTER EN INGÉNIERIE STATISTIQUE}{Nantes Universités}{2023 - 2025}", source)
-        self.assertIn(r"\cventry{MASTER EN DATA SCIENCES}{}{2025 - 2026}", source)
-        self.assertNotIn("LICENCE", source)
+        self.assertIn(r"\cveducation{MASTER EN INGÉNIERIE STATISTIQUE}{Nantes Université}{2023 - 2025}", source)
+        self.assertIn(r"\cveducation{MASTER EN DATA SCIENCES}{}{2025 - 2026}", source)
+        self.assertIn(
+            r"\cveducation{LICENCE EN MATHÉMATIQUES}{Université de Brest}{2022 - 2023}",
+            source,
+        )
+        self.assertIn(
+            r"\cveducation{LICENCE MATHÉMATIQUES STATISTIQUES}{Université de Kara}{2017 - 2020}",
+            source,
+        )
         self.assertNotIn(r"\cvsection{Aptitudes}", source)
         self.assertNotIn(r"\cvsection{Compétences clés}", source)
         self.assertLess(source.index(r"\cvsection{Profil}"), source.index(r"\cvsection{Expériences professionnelles}"))
-        self.assertNotIn("AWS Certified Machine Learning", source)
+        self.assertIn("AWS Certified Machine Learning", source)
+        self.assertIn("Docker and Kubernetes", source)
         self.assertNotIn("Developing AI Applications with Python and Flask", source)
         self.assertNotIn("Identifiant du diplôme", source)
         if candidatures_app.shutil.which("xelatex"):
-            pdf = PdfReader(candidatures_app.compile_latex(source))
-            self.assertEqual(len(pdf.pages), 1)
-            text = pdf.pages[0].extract_text() or ""
-            self.assertIn("Nantes Universités", text)
-            self.assertNotIn("Université de Kara", text)
-            self.assertNotIn("Communication claire", text)
+            try:
+                output = candidatures_app.compile_latex(source)
+            except RuntimeError as error:
+                self.assertIn("police lisible", str(error))
+            else:
+                pdf = PdfReader(output)
+                text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+                self.assertIn("Nantes Université", text)
+                self.assertIn("Université de Kara", text)
+                self.assertNotIn("Communication claire", text)
 
     def test_cv_includes_only_certifications_relevant_to_job(self):
         profile = {
@@ -1936,7 +2894,7 @@ LOGICIELS
             for annotation in annotations
         ))
 
-    def test_cv_keeps_only_tools_matching_the_job(self):
+    def test_cv_prioritizes_tools_matching_the_job(self):
         profile = {
             "full_name": "Nom", "email": "", "phone": "", "location": "",
         }
@@ -1953,9 +2911,158 @@ LOGICIELS
         self.assertIn("SQL", source)
         self.assertIn("DAX", source)
         self.assertNotIn("Docker", source)
-        self.assertNotIn("Azure DevOps", source)
 
-    def test_cv_long_content_is_scaled_to_one_page(self):
+    def test_cv_tools_include_all_tools_documented_in_experience_skills(self):
+        application = {
+            "position": "Data Analyst",
+            "job_description": "Power BI, DAX et SQL.",
+        }
+        draft = (
+            "PROFIL\nAnalyste de données.\n"
+            "EXPERIENCES PROFESSIONNELLES\nDATA ANALYST 2024 - 2025\nACME\n"
+            "- Création de tableaux de bord.\n"
+            "Compétences : Python, SQL, Power BI, DAX, Docker\n"
+        )
+
+        tailored = candidatures_app.synchronize_cv_tools(draft, application["job_description"])
+        tools_section = tailored.split("LOGICIELS", 1)[1]
+
+        self.assertIn("Python", tools_section)
+        self.assertIn("SQL", tools_section)
+        self.assertIn("Power BI", tools_section)
+        self.assertIn("DAX", tools_section)
+        self.assertIn("Docker", tools_section)
+        self.assertLess(tools_section.index("SQL"), tools_section.index("Docker"))
+
+    def test_cv_tools_exclude_methods_models_and_specialist_concepts(self):
+        draft = (
+            "PROFIL\nStatisticien.\n"
+            "EXPERIENCES PROFESSIONNELLES\nSTATISTICIEN 2024 - 2025\nACME\n"
+            "- Modélisation de réseaux.\n"
+            "Compétences : tableaux de bord, modélisation statistique, R, Python, SQL, "
+            "DB2, PyTorch, scikit-learn, Dash, Docker, Azure DevOps, Azure, Power BI, "
+            "DAX, Power Automate, ANOVA, tests du rapport de vraisemblance, QTL, "
+            "ARACNE, MLP, RNN\n"
+        )
+
+        tailored = candidatures_app.synchronize_cv_tools(draft, "Python, SQL, Power BI")
+        tools_section = tailored.split("LOGICIELS", 1)[1]
+
+        for tool in (
+            "R", "Python", "SQL", "DB2", "PyTorch", "scikit-learn", "Dash",
+            "Docker", "Azure DevOps", "Azure", "Power BI", "DAX", "Power Automate",
+        ):
+            self.assertIn(tool, tools_section)
+        for concept in (
+            "tableaux de bord", "modélisation statistique", "ANOVA",
+            "tests du rapport de vraisemblance", "QTL", "ARACNE", "MLP", "RNN",
+        ):
+            self.assertNotIn(concept, tools_section)
+
+    def test_cv_technical_skills_merge_tools_and_prioritize_the_offer(self):
+        content = (
+            "PROFIL\nStatisticien.\n"
+            "EXPERIENCES PROFESSIONNELLES\nSTATISTICIEN 2024 - 2025\nACME\n"
+            "- Analyse statistique.\n"
+            "Compétences : R, Python, modélisation statistique, ANOVA, QTL\n"
+            "COMPETENCES TECHNIQUES\nStatistiques et ML : R\n"
+        )
+
+        synchronized = candidatures_app.synchronize_cv_sections(
+            content, "Modélisation statistique et ANOVA"
+        )
+        technical = synchronized.split("COMPETENCES TECHNIQUES", 1)[1].split("EXPERIENCES", 1)[0]
+
+        self.assertIn("Modélisation statistique", technical)
+        self.assertIn("ANOVA", technical)
+        self.assertIn("QTL", technical)
+        self.assertIn("R", technical)
+        self.assertIn("Python", technical)
+        self.assertNotIn("LOGICIELS", synchronized)
+        self.assertLess(synchronized.index("COMPETENCES TECHNIQUES"), synchronized.index("EXPERIENCES"))
+        self.assertLess(technical.index("ANOVA"), technical.index("Python"))
+        self.assertNotIn("Docker", synchronized)
+        self.assertEqual(synchronized, candidatures_app.synchronize_cv_sections(
+            synchronized, "Modélisation statistique et ANOVA"
+        ))
+
+    def test_cv_exports_show_one_skills_section_before_experience(self):
+        profile = {"full_name": "Nom", "email": "", "phone": "", "location": ""}
+        application = {"position": "Data Analyst", "company": "Exemple", "job_description": "Power BI, SQL et ANOVA"}
+        draft = (
+            "PROFIL\nAnalyste de données.\n"
+            "EXPERIENCES PROFESSIONNELLES\nAnalyste 2024 - 2025\nExemple\n- Rapports.\n"
+            "COMPETENCES TECHNIQUES\nANOVA · SQL\nLOGICIELS\nPower BI · SQL\n"
+        )
+        latex = candidatures_app.make_cv_latex(profile, application, draft)
+        self.assertEqual(latex.count(r"\cvsection{Compétences techniques}"), 1)
+        self.assertNotIn(r"\cvsection{Outils}", latex)
+        self.assertLess(latex.index(r"\cvsection{Profil}"), latex.index(r"\cvsection{Compétences techniques}"))
+        self.assertLess(latex.index(r"\cvsection{Compétences techniques}"), latex.index(r"\cvsection{Expériences professionnelles}"))
+        self.assertIn("Power BI", latex)
+        self.assertIn("Langages et données :", latex)
+        self.assertIn("Statistiques et ML :", latex)
+        self.assertIn("Outils et BI :", latex)
+        document = Document(candidatures_app.make_cv_docx(profile, application, draft))
+        text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+        self.assertLess(text.index("COMPETENCES TECHNIQUES"), text.index("EXPERIENCES PROFESSIONNELLES"))
+        self.assertNotIn("\nLOGICIELS\n", text)
+        pdf = PdfReader(candidatures_app.make_pdf(profile, application, draft, "cv"))
+        text = "\n".join(page.extract_text() for page in pdf.pages)
+        self.assertLess(text.index("COMPÉTENCES TECHNIQUES"), text.index("EXPÉRIENCES PROFESSIONNELLES"))
+        self.assertNotIn("\nOUTILS\n", text)
+
+    def test_generated_skill_sections_remove_undocumented_offer_tools(self):
+        generated = (
+            "PROFIL\nAnalyste.\nCOMPETENCES TECHNIQUES\nPython · Airflow · SQL\n"
+            "LOGICIELS\n- Python\n- Snowflake\n"
+        )
+        cleaned = candidatures_app.drop_ungrounded_claims(generated, "Expérience en Python et SQL.")
+        self.assertIn("Python", cleaned)
+        self.assertIn("SQL", cleaned)
+        self.assertNotIn("Airflow", cleaned)
+        self.assertNotIn("Snowflake", cleaned)
+
+    def test_english_cv_merged_skills_keep_english_heading(self):
+        profile = {"full_name": "Name", "email": "", "phone": "", "location": ""}
+        application = {"position": "Data Analyst", "company": "Example", "job_description": "Python and SQL"}
+        draft = (
+            "PROFILE\nData analyst.\nPROFESSIONAL EXPERIENCE\nAnalyst 2024 - 2025\nExample\n- Analysed data.\n"
+            "TECHNICAL SKILLS\nPython\nTOOLS\nSQL\nEDUCATION\nMaster in Statistics"
+        )
+        document = Document(candidatures_app.make_cv_docx(profile, application, draft))
+        text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+        self.assertIn("TECHNICAL SKILLS", text)
+        self.assertNotIn("COMPETENCES TECHNIQUES", text)
+        self.assertLess(text.index("PROFILE"), text.index("TECHNICAL SKILLS"))
+        self.assertLess(text.index("TECHNICAL SKILLS"), text.index("PROFESSIONAL EXPERIENCE"))
+
+    def test_experience_matching_uses_tools_listed_after_each_experience(self):
+        base_cv = (
+            "EXPERIENCES PROFESSIONNELLES\n"
+            "Analyste commercial 2024 - 2025\nACME\n"
+            "- Suivi des indicateurs.\n"
+            "Compétences : Power BI, SQL\n"
+            "FORMATION\nMaster"
+        )
+        self.post_form("/applications", data={
+            "company": "Exemple",
+            "position": "Data Analyst",
+            "job_description": "Power BI et SQL",
+        })
+        with candidatures_app.app.app_context():
+            application = candidatures_app.get_db().execute(
+                "SELECT * FROM applications"
+            ).fetchone()
+            choices = candidatures_app.ensure_application_experience_choices(
+                application, base_cv
+            )
+
+        self.assertIn("Power BI", choices[0]["match_skills"])
+        self.assertIn("SQL", choices[0]["match_skills"])
+        self.assertIn("Power BI", choices[0]["matching_text"])
+
+    def test_cv_long_content_is_not_shrunk_below_readable_size(self):
         if not candidatures_app.shutil.which("xelatex"):
             self.skipTest("XeLaTeX is not installed")
         profile = {
@@ -1966,16 +3073,24 @@ LOGICIELS
         content = "PROFIL\n" + "\n".join(
             f"Expérience détaillée numéro {index} avec des missions d'analyse, "
             "de reporting et de traitement de données décrites avec précision."
-            for index in range(1, 45)
+            for index in range(1, 81)
         )
-        pdf = PdfReader(io.BytesIO(
+        with self.assertRaisesRegex(RuntimeError, "police lisible"):
             candidatures_app.compile_latex(
                 candidatures_app.make_cv_latex(profile, application, content)
-            ).getvalue()
-        ))
-        self.assertEqual(len(pdf.pages), 1)
+            )
 
-    def test_cv_fallback_pdf_keeps_long_content_to_one_page(self):
+    def test_cv_layout_defaults_use_readable_one_page_settings(self):
+        layout = candidatures_app.parse_cv_layout()
+        self.assertEqual(layout["font"], 12)
+        self.assertEqual(candidatures_app.parse_cv_layout({"font": 9.5})["font"], 12)
+        self.assertEqual(candidatures_app.parse_cv_layout({"font": 12})["font"], 12)
+        self.assertEqual(candidatures_app.parse_cv_layout({"font": 13})["font"], 13)
+        self.assertEqual(candidatures_app.parse_cv_layout({"font": 13.5})["font"], 12)
+        self.assertEqual(layout["margin"], 1.2)
+        self.assertEqual(layout["spacing"], 1.0)
+
+    def test_cv_fallback_pdf_keeps_long_content_readable_on_multiple_pages(self):
         profile = {
             "full_name": "Nom Exemple", "email": "nom@example.com",
             "phone": "", "location": "Angers",
@@ -1988,7 +3103,8 @@ LOGICIELS
         pdf = PdfReader(io.BytesIO(
             candidatures_app.make_pdf(profile, application, content, "cv").getvalue()
         ))
-        self.assertEqual(len(pdf.pages), 1)
+        self.assertGreater(len(pdf.pages), 1)
+        self.assertIn("Mission détaillée numéro 44", "\n".join(page.extract_text() for page in pdf.pages))
 
 
     def test_profile_sections_and_experience_skills_in_latex(self):
@@ -2082,17 +3198,20 @@ LOGICIELS
         )
         self.assertIn("Do NOT write a LANGUAGES section", english_prompt)
         self.assertIn("Ne génère pas de rubrique LANGUES", french_prompt)
-        self.assertIn("Use past-tense action verbs for roles that ended before today", english_prompt)
+        self.assertIn(
+            "Write every completed experience and project bullet with a conjugated past-tense action verb",
+            english_prompt,
+        )
         self.assertIn("Candidate-confirmed facts and corrections in the current profile take precedence", english_prompt)
         self.assertIn("Le CV principal et les corrections confirmées par le candidat priment", french_prompt)
         self.assertIn("ne prétends pas établir une causalité", french_prompt)
         self.assertEqual(
             candidatures_app.cv_location({"location": "Angers"}, "en", {"location": "Montréal, QC"}),
-            "Angers Open to international mobility",
+            "Angers",
         )
         self.assertEqual(
             candidatures_app.cv_location({"location": "Angers"}, "fr", {"location": "Brest"}),
-            "Angers Mobilité nationale",
+            "Angers | Mobilité nationale",
         )
 
     def test_generated_english_cv_uses_profile_languages_and_empty_response_stays_empty(self):
@@ -2158,13 +3277,13 @@ LOGICIELS
             self.assertEqual(application["cv_draft"], "")
 
     def test_cv_layout_is_validated_and_applied(self):
-        self.assertEqual(candidatures_app.parse_cv_layout('{"font": 99, "accent": "zzz"}')["font"], 8.5)
+        self.assertEqual(candidatures_app.parse_cv_layout('{"font": 99, "accent": "zzz"}')["font"], 12)
         profile = {"full_name": "A", "email": "", "phone": "", "location": ""}
         application = {"position": "Data", "company": "X"}
         source = candidatures_app.make_cv_latex(
             profile, application, "PROFIL\nTexte\n", {"font": 9.5, "margin": 2, "accent": "1F3A5F"}
         )
-        self.assertIn("margin=2.0cm", source)
+        self.assertIn("left=2.0cm,right=2.0cm,top=0.9cm,bottom=0.9cm", source)
         self.assertIn("{HTML}{1F3A5F}", source)
         self.assertNotIn("@@", source)
 

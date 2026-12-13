@@ -168,6 +168,7 @@
           <div class="detail-title-row"><div><p class="eyebrow">Dossier · {{ selected.company }}</p><h2>{{ selected.position }}</h2><p class="muted">{{ selected.location or 'Lieu non précisé' }}{% if selected.url %}<span class="detail-separator">·</span><a href="{{ selected.url }}" target="_blank" rel="noopener noreferrer">Voir l’offre ↗</a>{% endif %}</p></div><span class="status-pill status-large">{{ selected.status }}</span>
             <form method="post" action="{{ url_for('delete_application', application_id=selected.id) }}" onsubmit="return confirm('Supprimer définitivement cette offre et ses brouillons ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="text-button" type="submit">Supprimer l’offre</button></form></div>
           {% if selected.job_description %}<details class="description-block"><summary>Description de l’offre</summary><p>{{ selected.job_description }}</p></details>{% endif %}
+          {% if generic_job_title %}<p class="review-warning">Cet intitulé ressemble à une recherche d’offres. Renseigne le poste exact dans « Statut et retour » avant de télécharger le CV.</p>{% endif %}
             <section class="project-selection" aria-labelledby="experience-selection-title">
               <div class="section-heading"><div><p class="eyebrow">Parcours adapté</p><h3 id="experience-selection-title">Expériences professionnelles pour cette offre</h3></div></div>
               <p class="muted tiny">Décoche les expériences moins pertinentes. Cette sélection ne modifie pas ton CV de base et s’applique seulement à cette candidature.</p>
@@ -181,6 +182,7 @@
                         <strong>{{ experience.title }}</strong>
                         <span class="muted">{{ experience.organisation }}</span>
                         {% if experience.bullets %}<span class="project-match">{{ experience.bullets[0] }}</span>{% endif %}
+                        {% if experience.match_skills %}<span class="project-match">Compétences liées à l’offre : {{ experience.match_skills|join(' · ') }}</span>{% endif %}
                       </span>
                     </label>
                   {% endfor %}
@@ -222,10 +224,43 @@
                 <p class="muted">Ajoute tes premiers projets dans la bibliothèque pour pouvoir les rapprocher des offres.</p>
               {% endif %}
             </section>
+            <section class="hook-editor" aria-labelledby="hook-editor-title">
+              <div class="section-heading"><div><p class="eyebrow">Ciblage du CV</p><h3 id="hook-editor-title">Accroche professionnelle</h3></div></div>
+              <p class="muted tiny">Les propositions sont construites sans modèle à partir de ton CV de base, des expériences et des projets sélectionnés.</p>
+              <form method="post" action="{{ url_for('suggest_application_hooks', application_id=selected.id) }}" class="hook-suggest-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="button button-outline" type="submit" {% if not profile.base_cv %}disabled title="Renseigne ton CV de base dans le profil"{% endif %}>Construire jusqu’à 3 accroches depuis mon CV</button>
+                <span class="muted tiny">Aucun appel à Ollama, Copilot ou à un service distant.</span>
+              </form>
+              <form method="post" action="{{ url_for('suggest_application_hooks', application_id=selected.id) }}" class="hook-copilot-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="provider" value="copilot">
+                <label class="cloud-consent"><input type="checkbox" name="allow_cloud" value="yes" required> J’accepte d’envoyer mon CV de base, l’offre et les éléments sélectionnés à GitHub Copilot. Cette requête utilise mon quota Copilot et peut entraîner des frais selon mon compte.</label>
+                <button class="button button-outline" type="submit" {% if not profile.base_cv %}disabled title="Renseigne ton CV de base dans le profil"{% endif %}>Proposer 3 accroches avec Copilot</button>
+              </form>
+              {% if hook_suggestions %}
+                <div class="hook-suggestions" aria-label="Accroches proposées">
+                  {% for suggestion in hook_suggestions %}
+                    <article class="hook-suggestion"><p>{{ suggestion }}</p>
+                      <form method="post" action="{{ url_for('save_application_hook', application_id=selected.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="target_hook" value="{{ suggestion }}">
+                        <button class="button button-outline" type="submit">Choisir cette accroche</button>
+                      </form>
+                    </article>
+                  {% endfor %}
+                </div>
+              {% endif %}
+              <form method="post" action="{{ url_for('save_application_hook', application_id=selected.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="target-hook">Accroche à privilégier <textarea id="target-hook" name="target_hook" rows="3" maxlength="600" placeholder="Ex. : Data Scientist à dominante statistique, avec une expérience documentée en [domaine ou méthode].">{{ selected.target_hook }}</textarea></label>
+                <div class="form-end"><span class="muted tiny">Facultative · utilisée par les deux modes de création du CV.</span><button class="button button-outline" type="submit">Enregistrer l’accroche</button></div>
+              </form>
+            </section>
             {% if keyword_gap and keyword_gap.total %}
             <section class="keyword-gap">
-              <div class="section-heading"><div><p class="eyebrow">Compatibilité ATS</p><h3>Mots-clés de l’offre · {{ keyword_gap.score }} % couverts</h3></div></div>
-              <p class="muted tiny">Analyse locale : l’offre est comparée à ton profil, tes CV de référence et ta bibliothèque de projets. Ajoute une compétence à ton profil seulement si tu la maîtrises vraiment.</p>
+              <div class="section-heading"><div><p class="eyebrow">Repérage lexical</p><h3>Mots-clés documentés · {{ keyword_gap.score }} %</h3></div></div>
+              <p class="muted tiny">Cette comparaison de termes n’est pas une mesure de compatibilité ATS. Vérifie les preuves dans tes expériences et projets ; ajoute une compétence seulement si tu la maîtrises vraiment.</p>
               {% if keyword_gap.covered %}<p><strong>Déjà documentés :</strong> {% for term in keyword_gap.covered %}<span class="prereq-ok keyword-chip">{{ term }}</span> {% endfor %}</p>{% endif %}
               {% if keyword_gap.missing %}
               <p><strong>À acquérir ou à documenter :</strong></p>
@@ -249,17 +284,19 @@
           <div class="draft-grid">
             <article class="draft-panel"><div class="draft-panel-heading"><span class="draft-number">A</span><div><h4>CV adapté</h4><p>Réorganisé à partir de ton CV de référence.</p></div></div>
               <form method="post" class="generation-form" action="{{ url_for('generate_draft', application_id=selected.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="kind" value="cv">
+                              {% if cv_domain_options %}<label>CV de référence <select name="cv_domain"><option value="auto">Automatique : {{ recommended_cv_label }}</option><option value="base">Mon CV de base</option>{% for key, label in cv_domain_options %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}
                               <label>Langue <select name="language"><option value="auto">Auto (langue de l’offre)</option><option value="fr">Français</option><option value="en">English</option></select></label>
                               <label>Moteur  <select name="provider"><option value="ollama">Qwen local · {{ ollama.model }}</option><option value="api">API gratuite (OpenRouter) · sans coût</option><option value="copilot">GitHub Copilot · quota ou crédits</option></select></label>
               <label class="cloud-consent"><input type="checkbox" name="allow_cloud" value="yes"> J’accepte d’envoyer mon CV, cette offre et les exemples validés (pour l’API gratuite) au service cloud choisi pour cette génération.</label>
                 <button class="button button-outline" type="submit" {% if not can_generate %}disabled{% endif %}>Générer le brouillon</button></form>
-              <form method="post" action="{{ url_for('build_cv_from_base', application_id=selected.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit" {% if not profile.base_cv %}disabled title="Renseigne d'abord ton CV de base dans le profil"{% endif %}>Construire depuis mon CV de base (sans modèle)</button></form>
-              {% if selected.cv_draft %}<form method="post" action="{{ url_for('save_draft_text', application_id=selected.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="kind" value="cv"><textarea name="content" rows="22" class="draft-output" spellcheck="false" style="width:100%;font-family:monospace">{{ selected.cv_draft }}</textarea><button class="button button-outline" type="submit">Enregistrer mes modifications</button></form><div class="download-options"><a class="download-link" href="{{ url_for('download_draft', application_id=selected.id, kind='cv', file_format='pdf') }}">PDF · 1 page ↓</a><a class="download-link" href="{{ url_for('download_draft', application_id=selected.id, kind='cv') }}">DOCX modifiable ↓</a><a class="download-link" href="{{ url_for('download_draft', application_id=selected.id, kind='cv', file_format='tex') }}">LaTeX ↓</a></div>
+              <form method="post" action="{{ url_for('build_cv_from_base', application_id=selected.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if cv_domain_options %}<label>CV pour la construction sans modèle <select name="cv_domain"><option value="auto">Automatique : {{ recommended_cv_label }}</option><option value="base">Mon CV de base</option>{% for key, label in cv_domain_options %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}<button class="button" type="submit" {% if not profile.base_cv %}disabled title="Renseigne d'abord ton CV de base dans le profil"{% endif %}>Construire le CV (sans modèle)</button></form>
+              {% if selected.cv_draft %}<form method="post" action="{{ url_for('save_draft_text', application_id=selected.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="kind" value="cv"><textarea name="content" rows="22" class="draft-output" spellcheck="false" style="width:100%;font-family:monospace">{{ selected.cv_draft }}</textarea><button class="button button-outline" type="submit">Enregistrer mes modifications</button></form><div class="download-options"><a class="download-link" href="{{ url_for('download_draft', application_id=selected.id, kind='cv', file_format='pdf') }}">PDF ↓</a><a class="download-link" href="{{ url_for('download_draft', application_id=selected.id, kind='cv') }}">DOCX modifiable ↓</a><a class="download-link" href="{{ url_for('download_draft', application_id=selected.id, kind='cv', file_format='tex') }}">LaTeX ↓</a></div>
                           <form method="post" action="{{ url_for('save_base_cv_from_draft', application_id=selected.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="text-button" type="submit">Utiliser ce CV comme CV de base</button></form>
                           <form method="post" action="{{ url_for('save_style_example', application_id=selected.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="kind" value="cv"><button class="text-button" type="submit">★ Garder comme bon exemple pour les modèles gratuits</button></form>              <details class="layout-panel"><summary>Ajuster la mise en page</summary>
                 <form method="post" id="layout-form" action="{{ url_for('save_cv_layout', application_id=selected.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <label>Taille du texte (pt) <input type="number" name="font" min="7" max="11" step="0.25" value="{{ cv_layout.font }}"></label>
-                  <label>Marges (cm) <input type="number" name="margin" min="0.8" max="2.5" step="0.1" value="{{ cv_layout.margin }}"></label>
+                  <label>Taille du texte (pt) <input type="number" name="font" min="10.5" max="13" step="0.5" value="{{ cv_layout.font }}"></label>
+                  <label>Marges gauche/droite (cm) <input type="number" name="margin" min="0.8" max="2.5" step="0.1" value="{{ cv_layout.margin }}"></label>
+                  <p class="muted tiny">Page A4, police par défaut 12 pt. Un CV long peut nécessiter plusieurs pages ; allège-le pour privilégier une page.</p>
                   <label>Espacement (0,5 serré – 2 aéré) <input type="number" name="spacing" min="0.5" max="2" step="0.1" value="{{ cv_layout.spacing }}"></label>
                   <label>Couleur <select name="accent">{% for code, label in cv_accents.items() %}<option value="{{ code }}" {% if code == cv_layout.accent %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
                   <div class="download-options"><button class="button button-outline" type="button" id="layout-preview">Aperçu</button><button class="button" type="submit">Valider cette mise en page</button></div>
@@ -271,7 +308,7 @@
                     q.delete('csrf_token');
                     var f = document.getElementById('layout-frame');
                     f.style.display = 'block';
-                    f.src = "{{ url_for('cv_preview', application_id=selected.id) }}?" + q.toString() + "&t=" + Date.now();
+                    f.src = "{{ url_for('cv_preview', application_id=selected.id) }}?" + q.toString() + "&t=" + Date.now() + "#zoom=page-fit&view=FitH&toolbar=0&navpanes=0";
                   });
                 </script>
               </details>{% endif %}
@@ -295,6 +332,8 @@
               <label>Notes personnelles<textarea name="notes" rows="3" placeholder="Contact, échéance, relance…">{{ selected.notes }}</textarea></label>
               <label>Réponse reçue<textarea name="reply" rows="3" placeholder="Colle ici une réponse ou un résumé d’e-mail…">{{ selected.reply }}</textarea></label>
             </div>
+            <label>Intitulé du poste<input name="position" required maxlength="200" value="{{ selected.position }}"></label>
+            <label>Lieu de l’offre<input name="location" maxlength="200" value="{{ selected.location }}"></label>
             <label>Entreprise<input name="company" required maxlength="120" value="{{ selected.company }}" placeholder="Nom de l’entreprise"></label>
             <label>Adresse postale de l’entreprise<textarea name="company_address" rows="2" placeholder="Facultatif ; renseigne-la pour l’afficher sur la lettre">{{ selected.company_address }}</textarea></label>
             <div class="form-end"><span class="muted tiny">Les e-mails ne sont pas lus automatiquement dans cette version.</span><button class="button button-dark" type="submit">Enregistrer le suivi</button></div>

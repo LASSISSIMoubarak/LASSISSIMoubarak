@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Portfolio de Moubarak LASSISSI, ingénieur statisticien en biostatistique, modélisation et data science.">
+  <meta name="theme-color" content="#f3f5ef">
+  <title>Moubarak LASSISSI | Statistique, biostatistique et modélisation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="portfolio.css">
+  <script src="portfolio.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="#accueil" aria-label="Moubarak LASSISSI, accueil">
+      <span class="wordmark-mark">ML</span>
+      <span>Moubarak LASSISSI</span>
+    </a>
+    <nav class="main-nav" aria-label="Navigation principale">
+      <a href="#profil">Profil</a>
+      <a href="#projets">Projets</a>
+      <a href="#parcours">Diplômes</a>
+      <a href="#catalogue">Catalogue</a>
+      <a href="#approche">Approche</a>
+      <a href="#recherche">Recherche</a>
+      <a class="language-switch" href="index.en.html" lang="en" hreflang="en" aria-label="English version">EN</a>
+    </nav>
+    <a class="header-contact" href="mailto:lassissimoubarak20@gmail.com">Me contacter <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main>
+    <section class="profile-panel" id="profil" aria-labelledby="profile-name">
+      <div class="profile-main">
+        <p class="eyebrow"><span class="status-dot"></span> Profil professionnel</p>
+        <h1 id="profile-name">Moubarak LASSISSI</h1>
+        <p class="profile-role">Ingénieur statisticien <span>Biostatistique · Modélisation · Data Science</span></p>
+      </div>
+      <div class="profile-facts">
+        <div><span>DIPLÔMES</span><strong>Master Data Sciences · Université d’Angers<br>Master Ingénierie Statistique · Nantes Université</strong></div>
+        <div><span>DOMAINES</span><strong>Données omiques · survie<br>Modèles statistiques</strong></div>
+        <div><span>BASE</span><strong>Angers<br>Mobilité nationale</strong></div>
+        <div><span>CONTACT</span><a href="mailto:lassissimoubarak20@gmail.com">lassissimoubarak20@gmail.com ↗</a></div>
+      </div>
+    </section>
+
+    <section class="intro" id="accueil" aria-labelledby="intro-title">
+      <div class="intro-copy">
+        <p class="eyebrow">Mon approche</p>
+        <h2 id="intro-title">Des données complexes,<br><em>des conclusions solides.</em></h2>
+        <p class="intro-lead">Je mobilise la statistique, la biostatistique et la data science pour analyser des phénomènes réels, construire des modèles et rendre leurs résultats interprétables.</p>
+        <div class="intro-actions">
+          <a class="button button-primary" href="#projets">Explorer les projets <span aria-hidden="true">↓</span></a>
+          <a class="text-link" href="mailto:lassissimoubarak20@gmail.com">lassissimoubarak20@gmail.com <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="intro-visual" aria-label="Courbes de survie postérieures issues d'une analyse bayésienne avec RStan">
+        <img src="Modelisation%20Bay%C3%A9sienne/PBC_RStan_Bayes/results/posterior_survival_curves.png" alt="Courbes de survie postérieures par groupe de traitement, avec intervalles crédibles à 95 %">
+        <div class="visual-caption"><span>FIG. 01</span><span>Modèle Weibull AFT · RStan</span></div>
+      </div>
+      <div class="intro-index" aria-hidden="true">STATISTIQUE<br>APPLIQUÉE / 2026</div>
+    </section>
+
+    <section class="proof-strip" aria-label="Quelques résultats vérifiables">
+      <div class="proof-item"><span class="proof-value">312</span><span class="proof-label">participants randomisés<br>dans l’analyse PBC</span></div>
+      <div class="proof-item"><span class="proof-value">0</span><span class="proof-label">divergence observée<br>dans l’ajustement RStan</span></div>
+      <div class="proof-item"><span class="proof-value">R · Python</span><span class="proof-label">implémentations cohérentes<br>de la prévision bayésienne</span></div>
+      <p class="proof-note">Résultats liés à des projets d’étude ; leurs limites sont détaillées dans chaque fiche.</p>
+    </section>
+
+    <section class="work-section" id="projets" aria-labelledby="work-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Sélection · 04 études de cas</p>
+          <h2 id="work-title">Du modèle à la décision.</h2>
+        </div>
+        <p class="section-intro">Des projets appliqués en survie, prévision et business intelligence, avec méthodes, résultats et périmètre explicités.</p>
+      </div>
+
+      <div class="filter-bar" role="group" aria-label="Filtrer les projets">
+        <button class="filter-button is-active" type="button" data-filter="all" aria-pressed="true">Tous</button>
+        <button class="filter-button" type="button" data-filter="biostat" aria-pressed="false">Biostatistique</button>
+        <button class="filter-button" type="button" data-filter="modelisation" aria-pressed="false">Modélisation</button>
+        <button class="filter-button" type="button" data-filter="bi" aria-pressed="false">BI</button>
+      </div>
+
+      <div class="project-grid">
+        <article class="project-card" data-category="biostat modelisation">
+          <a class="project-image" href="Modelisation%20Bay%C3%A9sienne/PBC_RStan_Bayes/README.md" aria-label="Ouvrir l'étude de survie clinique bayésienne">
+            <img src="Modelisation%20Bay%C3%A9sienne/PBC_RStan_Bayes/results/posterior_survival_curves.png" alt="Courbes de survie estimées pour le groupe placebo et le groupe D-pénicillamine">
+            <span class="image-index">01 / BIOSTATISTIQUE</span>
+          </a>
+          <div class="project-copy">
+            <div class="project-kicker"><span>R · Stan · RStan</span><span>Survie clinique</span></div>
+            <h3>Survie clinique bayésienne</h3>
+            <p class="project-question">Comment modéliser le temps jusqu’à transplantation ou décès en tenant compte des observations censurées ?</p>
+            <p>J’ai ajusté un modèle Weibull AFT sur les 312 participants randomisés de l’essai PBC, avec quatre chaînes et vérification des diagnostics de convergence.</p>
+            <div class="result-line"><span class="result-label">Rapport de temps médian</span><strong>1,06 <small>[0,85 ; 1,31]</small></strong></div>
+            <p class="project-caveat">L’intervalle crédible inclut 1 : cette analyse ne permet pas de conclure à un effet thérapeutique.</p>
+            <a class="project-link" href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/blob/main/Modelisation%20Bay%C3%A9sienne/PBC_RStan_Bayes/README.md">Méthode et résultats <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+
+        <article class="project-card" data-category="modelisation">
+          <a class="project-image" href="Modelisation%20Bay%C3%A9sienne/Pr%C3%A9vision%20solaire/README.md" aria-label="Ouvrir l'étude de prévision solaire bayésienne">
+            <img src="Modelisation%20Bay%C3%A9sienne/Pr%C3%A9vision%20solaire/results/python/plant_4136001_bayesian_forecast.png" alt="Production solaire réelle comparée à une prévision bayésienne et au baseline de persistance">
+            <span class="image-index">02 / PRÉVISION</span>
+          </a>
+          <div class="project-copy">
+            <div class="project-kicker"><span>Python · R · Gibbs</span><span>Séries temporelles</span></div>
+            <h3>Prévision solaire bayésienne</h3>
+            <p class="project-question">La régression bayésienne améliore-t-elle une référence simple de persistance à 15 minutes ?</p>
+            <p>J’ai implémenté le même modèle Normal-Inverse-Gamma en Python et en R, puis comparé les prévisions sur un test chronologique commun.</p>
+            <div class="result-line"><span class="result-label">MAE · Python / persistance</span><strong>2 420,75 <small>/ 2 495,88</small></strong></div>
+            <p class="project-caveat">Expérience sur environ 34 jours et deux centrales ; ce n’est ni un modèle opérationnel ni une prévision à long horizon.</p>
+            <a class="project-link" href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/blob/main/Modelisation%20Bay%C3%A9sienne/Pr%C3%A9vision%20solaire/README.md">Méthode et résultats <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+
+        <article class="project-card" data-category="modelisation data">
+          <a class="project-image" href="SolarWatch/README.md" aria-label="Ouvrir l'étude de surveillance photovoltaïque SolarWatch">
+            <img src="SolarWatch/outputs/plant_1_lstm_forecast.png" alt="Production mesurée, prévision LSTM et référence de persistance sur un test chronologique">
+            <span class="image-index">03 / ÉNERGIE · SÉRIES TEMPORELLES</span>
+          </a>
+          <div class="project-copy">
+            <div class="project-kicker"><span>Python · PyTorch · scikit-learn</span><span>Monitoring</span></div>
+            <h3>SolarWatch · surveillance photovoltaïque</h3>
+            <p class="project-question">Le LSTM améliore-t-il la prévision de production face à une référence de persistance ?</p>
+            <p>J’ai comparé les prévisions LSTM à la persistance sur un test chronologique et construit un pipeline de surveillance des onduleurs par rapport à la médiane de leurs pairs.</p>
+            <div class="result-line"><span class="result-label">Baisse de MAE</span><strong>25,82 % <small>vs persistance</small></strong></div>
+            <p class="project-caveat">Le jeu couvre deux centrales sur 34 jours et ne contient pas de pannes labellisées ; les alertes sont des candidates à examiner.</p>
+            <a class="project-link" href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/blob/main/SolarWatch/README.md">Protocole, résultats et limites <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+
+        <article class="project-card" data-category="bi">
+          <a class="project-image project-image-dashboard" href="Projet%20BI/images/vue-globale-inde.png" aria-label="Ouvrir l'aperçu du tableau de bord Power BI">
+            <img src="Projet%20BI/images/vue-globale-inde.png" alt="Tableau de bord Power BI : montants par secteur, genre, État, année et âge">
+            <span class="image-index">04 / BUSINESS INTELLIGENCE</span>
+          </a>
+          <div class="project-copy">
+            <div class="project-kicker"><span>Power BI · Power Automate</span><span>Analyse métier</span></div>
+            <h3>Transactions en Inde</h3>
+            <p class="project-question">Comment rendre un jeu transactionnel explorable selon les dimensions utiles aux utilisateurs ?</p>
+            <p>J’ai conçu un rapport interactif qui relie les montants agrégés aux secteurs, au genre, aux États, aux années et aux âges, puis automatisé son actualisation.</p>
+            <div class="result-line"><span class="result-label">Livrables</span><strong>Rapport interactif <small>+ actualisation automatisée</small></strong></div>
+            <p class="project-caveat">Les montants dépendent des filtres ; leur définition, période et unité doivent être vérifiées avant interprétation.</p>
+            <a class="project-link" href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/blob/main/Projet%20BI/README.md">Détails du tableau de bord <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="career-section" id="parcours" aria-labelledby="career-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">Parcours & formation</p><h2 id="career-title">Les étapes derrière les projets.</h2></div>
+        <p class="section-intro">Un parcours entre statistique appliquée, recherche et analyse de données en entreprise.</p>
+      </div>
+      <div class="career-grid">
+        <div class="career-column">
+          <p class="career-label">EXPÉRIENCE</p>
+          <article class="career-entry"><time>2026</time><div><h3>Data Analyst & BI Specialist</h3><p>Parker Aerospace · reporting, Power BI, SQL et automatisation.</p></div></article>
+          <article class="career-entry"><time>2025–2026</time><div><h3>Data Analyst · génétique statistique</h3><p>Université d’Angers · ANOVA, tests du rapport de vraisemblance, QTL et réseaux de régulation.</p></div></article>
+          <article class="career-entry"><time>2025</time><div><h3>Data Scientist</h3><p>POKAPOK & IMT Atlantique · qualité de données océanographiques, modèles de deep learning et pipelines.</p></div></article>
+          <article class="career-entry"><time>2021–2022</time><div><h3>Statisticien · suivi budgétaire</h3><p>Kara Ville · consolidation de données, indicateurs, tableaux de bord et Excel VBA.</p></div></article>
+        </div>
+        <div class="career-column education-column">
+          <p class="career-label">FORMATION</p>
+          <article class="career-entry"><time>2025–2026</time><div><h3>Master Data Sciences</h3><p>Angers Universités</p></div></article>
+          <article class="career-entry"><time>2023–2025</time><div><h3>Master Ingénierie Statistique</h3><p>Nantes Universités</p></div></article>
+          <article class="career-entry"><time>2022–2023</time><div><h3>Licence en Mathématiques</h3><p>Université de Brest</p></div></article>
+          <article class="career-entry"><time>2017–2020</time><div><h3>Licence Mathématiques Statistiques</h3><p>Université de Kara</p></div></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="approach-section" id="approche" aria-labelledby="approach-title">
+      <div class="approach-heading">
+        <p class="eyebrow">Comment je travaille</p>
+        <h2 id="approach-title">Des résultats, avec leur mode d’emploi.</h2>
+      </div>
+      <div class="approach-grid">
+        <article><span class="approach-index">01</span><h3>Définir</h3><p>Formuler la question, clarifier l’événement étudié et vérifier la provenance des données.</p></article>
+        <article><span class="approach-index">02</span><h3>Modéliser</h3><p>Choisir une méthode adaptée, expliciter les hypothèses et construire une référence de comparaison.</p></article>
+        <article><span class="approach-index">03</span><h3>Vérifier</h3><p>Contrôler les diagnostics, tester les limites et distinguer un signal statistique d’une conclusion métier.</p></article>
+        <article><span class="approach-index">04</span><h3>Transmettre</h3><p>Présenter les résultats avec figures, indicateurs, code reproductible et réserves d’interprétation.</p></article>
+      </div>
+      <div class="tool-line"><span>PRATIQUES</span><p>R · Python · SQL · RStan · PyTorch · scikit-learn · Power BI · Git · MLflow</p></div>
+    </section>
+
+    <section class="research-band" id="recherche" aria-labelledby="research-title">
+      <div>
+        <p class="eyebrow">Publication</p>
+        <h2 id="research-title">Génétique statistique<br><em>et test du rapport de vraisemblance.</em></h2>
+      </div>
+      <div class="research-detail">
+        <p>Co-auteur d’un travail sur le test du rapport de vraisemblance pour la cartographie de gènes dans le cadre général des familles location-scale.</p>
+        <a class="button button-light" href="https://hal.science/hal-05757737/">Consulter sur HAL <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="catalogue-section" id="catalogue" aria-labelledby="catalogue-title">
+      <div class="section-heading section-heading-compact">
+        <div><p class="eyebrow">Catalogue complet · travaux et outils</p><h2 id="catalogue-title">Tout le portfolio.</h2></div>
+        <p class="section-intro">Les projets achevés, les travaux d’étude et les projets en cours sont distingués ; chaque lien ouvre le dossier correspondant.</p>
+      </div>
+      <div class="catalogue-grid">
+        <section class="catalogue-group" aria-labelledby="catalogue-bio">
+          <h3 id="catalogue-bio">Biostatistique & R</h3>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/Biostatistiques">Génétique statistique & inférence de réseaux <span>R · Python · CatBoost ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/Biostatistiques/DATA%20CHALLENGE%20QRT">Challenge QRT <span>Survie · modélisation ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/blob/main/Biostatistiques/Statistiques%20en%20grande%20dimension/README_GASOLINE_NIR.md">Spectres NIR : PCR & PLS <span>R · validation croisée ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/Biostatistiques/Glycemie%20stochastique">Glycémie simulée <span>R · projet en cours ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/R_project">Projets R <span>Analyses · applications ↗</span></a>
+        </section>
+
+        <section class="catalogue-group" aria-labelledby="catalogue-ml">
+          <h3 id="catalogue-ml">Machine learning & IA</h3>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/Reinforcement%20Learning">Apprentissage par renforcement <span>DQN · PPO · GridWorld ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/mlops/mlops_breast_cancer">Pipeline MLOps · cancer du sein <span>Python · scikit-learn ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/NLP">NLP, Transformers & recherche sémantique <span>T5 · embeddings · RAG ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/Machines%20and%20Deep%20Learning">Machines et Deep Learning <span>Notebooks · modèles ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/Modelisation%20Bay%C3%A9sienne">Autres modèles bayésiens <span>R · Python · simulation ↗</span></a>
+        </section>
+
+        <section class="catalogue-group" aria-labelledby="catalogue-data">
+          <h3 id="catalogue-data">BI, données & calcul</h3>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/QuantDashboard">QuantDashboard <span>R Shiny · VaR · risque ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/SparkBigData">Spark & MapReduce <span>PySpark · Hadoop ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/Traitement%20d%27image">Traitement d’image <span>Restauration · netteté ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/Statistiques">Statistiques & Big Data <span>R · calcul · données ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/Flask/Projet%20Flask">Application Flask pédagogique <span>Python · web ↗</span></a>
+        </section>
+
+        <section class="catalogue-group" aria-labelledby="catalogue-apps">
+          <h3 id="catalogue-apps">Applications & recherche</h3>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/tree/main/Candidatures">Cap Carrière <span>Flask · suivi de candidatures ↗</span></a>
+          <a href="https://github.com/LASSISSIMoubarak/LASSISSIMoubarak/blob/main/Modelisation%20Bay%C3%A9sienne/PBC_RStan_Bayes/README.md">Modèle de survie PBC <span>RStan · Weibull AFT ↗</span></a>
+          <a href="https://hal.science/hal-05757737/">Publication en génétique statistique <span>HAL · co-auteur ↗</span></a>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div><p class="eyebrow">Échange professionnel</p><h2>Une question ou un projet ?</h2></div>
+    <a class="footer-email" href="mailto:lassissimoubarak20@gmail.com">lassissimoubarak20@gmail.com <span aria-hidden="true">↗</span></a>
+    <div class="footer-bottom"><span>Moubarak LASSISSI · Angers, France</span><span>Portfolio de projets · 2026</span><a href="#accueil">Retour en haut ↑</a></div>
+  </footer>
+</body>
+</html>
