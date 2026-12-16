@@ -4,3 +4,6 @@
 .Rproj.user/
 *.log
 *.lst
+
+# Figures embedded in the project README
+!output/figures/*.png
