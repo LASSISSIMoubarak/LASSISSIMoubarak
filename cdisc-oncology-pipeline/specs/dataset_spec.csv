@@ -1,0 +1,9 @@
+dataset,label,class
+DM,Demographics,SPECIAL PURPOSE
+EX,Exposure,INTERVENTIONS
+AE,Adverse Events,EVENTS
+DS,Disposition,EVENTS
+RS,Disease Response and Clin Classification,FINDINGS
+ADSL,Subject-Level Analysis Dataset,SUBJECT LEVEL ANALYSIS DATASET
+ADAE,Adverse Events Analysis Dataset,OCCURRENCE DATA STRUCTURE
+ADTTE,Time-to-Event Analysis Dataset,BASIC DATA STRUCTURE

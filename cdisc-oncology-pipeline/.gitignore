@@ -7,3 +7,7 @@
 
 # Figures embedded in the project README
 !output/figures/*.png
+
+# Metadata specifications required by the pipeline
+!specs/variable_spec.csv
+!specs/dataset_spec.csv

@@ -9,6 +9,8 @@ l'EMA, avec une **double programmation indépendante** (validation par un second
 
 ![Survie sans progression](output/figures/f_14_2_1_km_pfs.png)
 
+[Courbe PFS en anglais](output/figures/f_14_2_1_km_pfs_en.png)
+
 ---
 
 ## L'essai simulé : SIM-ONC-301

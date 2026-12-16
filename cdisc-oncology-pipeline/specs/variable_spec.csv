@@ -1,0 +1,131 @@
+dataset,variable,label,type,order
+DM,STUDYID,Study Identifier,text,1
+DM,DOMAIN,Domain Abbreviation,text,2
+DM,USUBJID,Unique Subject Identifier,text,3
+DM,SUBJID,Subject Identifier for the Study,text,4
+DM,RFSTDTC,Subject Reference Start Date/Time,datetime,5
+DM,RFENDTC,Subject Reference End Date/Time,datetime,6
+DM,RFXSTDTC,Date/Time of First Study Treatment,datetime,7
+DM,RFXENDTC,Date/Time of Last Study Treatment,datetime,8
+DM,RFICDTC,Date/Time of Informed Consent,datetime,9
+DM,RFPENDTC,Date/Time of End of Participation,datetime,10
+DM,DTHDTC,Date/Time of Death,datetime,11
+DM,DTHFL,Subject Death Flag,text,12
+DM,SITEID,Study Site Identifier,text,13
+DM,AGE,Age,integer,14
+DM,AGEU,Age Units,text,15
+DM,SEX,Sex,text,16
+DM,RACE,Race,text,17
+DM,COUNTRY,Country,text,18
+DM,ARMCD,Planned Arm Code,text,19
+DM,ARM,Description of Planned Arm,text,20
+DM,ACTARMCD,Actual Arm Code,text,21
+DM,ACTARM,Description of Actual Arm,text,22
+EX,STUDYID,Study Identifier,text,1
+EX,DOMAIN,Domain Abbreviation,text,2
+EX,USUBJID,Unique Subject Identifier,text,3
+EX,EXSEQ,Sequence Number,integer,4
+EX,EXTRT,Name of Treatment,text,5
+EX,EXDOSE,Dose,float,6
+EX,EXDOSU,Dose Units,text,7
+EX,EXDOSFRM,Dose Form,text,8
+EX,EXDOSFRQ,Dosing Frequency per Interval,text,9
+EX,EXROUTE,Route of Administration,text,10
+EX,VISIT,Visit Name,text,11
+EX,EXSTDTC,Start Date/Time of Treatment,datetime,12
+EX,EXENDTC,End Date/Time of Treatment,datetime,13
+AE,STUDYID,Study Identifier,text,1
+AE,DOMAIN,Domain Abbreviation,text,2
+AE,USUBJID,Unique Subject Identifier,text,3
+AE,AESEQ,Sequence Number,integer,4
+AE,AETERM,Reported Term for the Adverse Event,text,5
+AE,AEDECOD,Dictionary-Derived Term,text,6
+AE,AEBODSYS,Body System or Organ Class,text,7
+AE,AESEV,Severity/Intensity,text,8
+AE,AETOXGR,Standard Toxicity Grade,text,9
+AE,AESER,Serious Event,text,10
+AE,AEREL,Causality,text,11
+AE,AESTDTC,Start Date/Time of Adverse Event,datetime,12
+AE,AEENDTC,End Date/Time of Adverse Event,datetime,13
+DS,STUDYID,Study Identifier,text,1
+DS,DOMAIN,Domain Abbreviation,text,2
+DS,USUBJID,Unique Subject Identifier,text,3
+DS,DSSEQ,Sequence Number,integer,4
+DS,DSTERM,Reported Term for the Disposition Event,text,5
+DS,DSDECOD,Standardized Disposition Term,text,6
+DS,DSCAT,Category for Disposition Event,text,7
+DS,DSSTDTC,Start Date/Time of Disposition Event,datetime,8
+RS,STUDYID,Study Identifier,text,1
+RS,DOMAIN,Domain Abbreviation,text,2
+RS,USUBJID,Unique Subject Identifier,text,3
+RS,RSSEQ,Sequence Number,integer,4
+RS,RSTESTCD,Assessment Short Name,text,5
+RS,RSTEST,Assessment Name,text,6
+RS,RSCAT,Category for Assessment,text,7
+RS,RSORRES,Result or Finding in Original Units,text,8
+RS,RSSTRESC,Character Result/Finding in Std Format,text,9
+RS,RSEVAL,Evaluator,text,10
+RS,VISIT,Visit Name,text,11
+RS,RSDTC,Date/Time of Assessment,datetime,12
+ADSL,STUDYID,Study Identifier,text,1
+ADSL,USUBJID,Unique Subject Identifier,text,2
+ADSL,SUBJID,Subject Identifier for the Study,text,3
+ADSL,SITEID,Study Site Identifier,text,4
+ADSL,COUNTRY,Country,text,5
+ADSL,AGE,Age,integer,6
+ADSL,AGEU,Age Units,text,7
+ADSL,AGEGR1,Pooled Age Group 1,text,8
+ADSL,SEX,Sex,text,9
+ADSL,RACE,Race,text,10
+ADSL,ARM,Description of Planned Arm,text,11
+ADSL,ACTARM,Description of Actual Arm,text,12
+ADSL,TRT01P,Planned Treatment for Period 01,text,13
+ADSL,TRT01PN,Planned Treatment for Period 01 (N),integer,14
+ADSL,TRT01A,Actual Treatment for Period 01,text,15
+ADSL,TRT01AN,Actual Treatment for Period 01 (N),integer,16
+ADSL,RANDDT,Date of Randomization,date,17
+ADSL,TRTSDT,Date of First Exposure to Treatment,date,18
+ADSL,TRTEDT,Date of Last Exposure to Treatment,date,19
+ADSL,TRTDURD,Total Treatment Duration (Days),integer,20
+ADSL,ITTFL,Intent-To-Treat Population Flag,text,21
+ADSL,SAFFL,Safety Population Flag,text,22
+ADSL,EOSSTT,End of Study Status,text,23
+ADSL,DTHDT,Date of Death,date,24
+ADSL,DTHFL,Subject Death Flag,text,25
+ADSL,LSTALVDT,Date Last Known Alive,date,26
+ADAE,STUDYID,Study Identifier,text,1
+ADAE,USUBJID,Unique Subject Identifier,text,2
+ADAE,AESEQ,Sequence Number,integer,3
+ADAE,TRT01A,Actual Treatment for Period 01,text,4
+ADAE,TRT01AN,Actual Treatment for Period 01 (N),integer,5
+ADAE,SAFFL,Safety Population Flag,text,6
+ADAE,AETERM,Reported Term for the Adverse Event,text,7
+ADAE,AEDECOD,Dictionary-Derived Term,text,8
+ADAE,AEBODSYS,Body System or Organ Class,text,9
+ADAE,AESEV,Severity/Intensity,text,10
+ADAE,AETOXGR,Standard Toxicity Grade,text,11
+ADAE,ATOXGRN,Analysis Toxicity Grade (N),integer,12
+ADAE,AESER,Serious Event,text,13
+ADAE,AEREL,Causality,text,14
+ADAE,ASTDT,Analysis Start Date,date,15
+ADAE,AENDT,Analysis End Date,date,16
+ADAE,ASTDY,Analysis Start Relative Day,integer,17
+ADAE,TRTEMFL,Treatment Emergent Analysis Flag,text,18
+ADAE,AOCCPFL,1st Occurrence of Preferred Term Flag,text,19
+ADTTE,STUDYID,Study Identifier,text,1
+ADTTE,USUBJID,Unique Subject Identifier,text,2
+ADTTE,PARAMCD,Parameter Code,text,3
+ADTTE,PARAM,Parameter,text,4
+ADTTE,TRT01P,Planned Treatment for Period 01,text,5
+ADTTE,TRT01PN,Planned Treatment for Period 01 (N),integer,6
+ADTTE,AGE,Age,integer,7
+ADTTE,SEX,Sex,text,8
+ADTTE,ITTFL,Intent-To-Treat Population Flag,text,9
+ADTTE,STARTDT,Time-to-Event Origin Date for Subject,date,10
+ADTTE,ADT,Analysis Date,date,11
+ADTTE,AVAL,Analysis Value,float,12
+ADTTE,AVALU,Analysis Value Unit,text,13
+ADTTE,CNSR,Censor,integer,14
+ADTTE,EVNTDESC,Event or Censoring Description,text,15
+ADTTE,SRCDOM,Source Data,text,16
+ADTTE,SRCSEQ,Source Sequence Number,integer,17

@@ -131,7 +131,7 @@ writeLines(sprintf("%s : p (Schoenfeld, global) = %.3f", names(ph), ph),
            "output/tables/check_proportional_hazards.txt")
 
 # --- F-14.2.1 Courbes de Kaplan-Meier ----------------------------------------
-km_plot <- function(r, title) {
+km_plot <- function(r, title, english = FALSE) {
   s <- summary(r$km, times = seq(0, max(r$data$AVAL), by = 0.25), extend = TRUE)
   curve <- data.frame(time = s$time, surv = s$surv, strata = sub("TRT01P=", "", s$strata))
   # vraie fonction en escalier à partir de l'objet survfit
@@ -152,22 +152,30 @@ km_plot <- function(r, title) {
     annotate("text", x = -Inf, y = c(-0.13, -0.20), label = c("Placebo", "SIMTAB"),
              hjust = 1.05, size = 3, colour = cols) +
     annotate("text", x = max(st$time) * 0.98, y = 0.95, hjust = 1, size = 3.6,
-             label = sprintf("HR = %.2f [IC95 %.2f ; %.2f]", hr, hci[1], hci[2])) +
+             label = sprintf(if (english) "HR = %.2f [95%% CI %.2f ; %.2f]" else
+                               "HR = %.2f [IC95 %.2f ; %.2f]", hr, hci[1], hci[2])) +
     scale_colour_manual(values = cols, name = NULL) +
-    scale_x_continuous(breaks = risk_t, name = "Mois depuis la randomisation") +
+    scale_x_continuous(breaks = risk_t, name = if (english) "Months since randomization" else
+                         "Mois depuis la randomisation") +
     scale_y_continuous(labels = scales::percent, breaks = seq(0, 1, .25),
-                       name = "Probabilité de survie") +
+                       name = if (english) "Survival probability" else "Probabilité de survie") +
     coord_cartesian(ylim = c(-0.22, 1), clip = "off") +
     geom_hline(yintercept = -0.06, colour = "grey85") +
-    labs(title = title, subtitle = "Population ITT - effectifs à risque sous l'axe") +
+    labs(title = title, subtitle = if (english) "ITT population - numbers at risk below the axis" else
+           "Population ITT - effectifs à risque sous l'axe") +
     theme_minimal(base_size = 11) +
     theme(legend.position = c(0.82, 0.78), panel.grid.minor = element_blank(),
           plot.margin = margin(10, 15, 10, 55))
 }
 ggsave("output/figures/f_14_2_1_km_pfs.png",
-       km_plot(res$PFS, "Survie sans progression (RECIST 1.1)"), width = 8, height = 5.5, dpi = 150)
+       km_plot(res$PFS, "Survie sans progression (RECIST 1.1)"),
+       width = 8, height = 5.5, dpi = 150, bg = "white")
+ggsave("output/figures/f_14_2_1_km_pfs_en.png",
+       km_plot(res$PFS, "Progression-free survival (RECIST 1.1)", english = TRUE),
+       width = 8, height = 5.5, dpi = 150, bg = "white")
 ggsave("output/figures/f_14_2_2_km_os.png",
-       km_plot(res$OS, "Survie globale"), width = 8, height = 5.5, dpi = 150)
+       km_plot(res$OS, "Survie globale"),
+       width = 8, height = 5.5, dpi = 150, bg = "white")
 
 saveRDS(t_surv, "output/tables/t_14_2_1_survie.rds")
 message("TLF produits dans output/")
