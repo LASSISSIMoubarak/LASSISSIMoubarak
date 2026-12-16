@@ -1,0 +1,11 @@
+RAPPORT DE DOUBLE PROGRAMMATION - ADTTE (SIM-ONC-301)
+Date d'exécution : 2026-12-16
+Enregistrements comparés : 600 (PFS + OS) ; variables : TRT01P, ADT, AVAL, CNSR
+Résultat : CONCORDANCE TOTALE
+
+Comparaison des résultats d'analyse (médianes KM en mois, HR de Cox) :
+ PARAMCD SOURCE med_pbo med_trt       hr
+     PFS   PROD  3.8111 10.9733 0.430109
+     PFS     QC  3.8111 10.9733 0.430109
+      OS   PROD 14.1930 20.5010 0.652236
+      OS     QC 14.1930 20.5010 0.652236
