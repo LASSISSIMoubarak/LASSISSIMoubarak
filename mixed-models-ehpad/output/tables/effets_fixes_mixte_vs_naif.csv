@@ -1,0 +1,7 @@
+"Parametre","Valeur_simulee","Mixte_estimation_IC95","Mixte_ES","Naif_ES","Ratio_ES","p_mixte"
+"Intercept (contrôle, M0)",70,"70.50 [68.75 ; 72.24]",0.857,0.622,1.38,"<1e-04"
+"Bras intervention (M0)",0,"-0.27 [-2.53 ; 1.99]",1.094,0.818,1.34,"0.81"
+"Pente contrôle (/mois)",-1,"-0.91 [-1.02 ; -0.80]",0.055,0.09,0.61,"<1e-04"
+"Âge (/an au-delà de 85)",-0.5,"-0.56 [-0.75 ; -0.37]",0.098,0.058,1.68,"<1e-04"
+"Troubles cognitifs",-8,"-8.39 [-10.33 ; -6.45]",0.987,0.583,1.69,"<1e-04"
+"Différence de pente (/mois)",0.4,"0.37 [0.22 ; 0.52]",0.077,0.125,0.61,"<1e-04"

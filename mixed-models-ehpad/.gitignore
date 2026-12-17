@@ -1,0 +1,10 @@
+.Rhistory
+.RData
+.Rproj.user/
+*.log
+*.lst
+# Données simulées et sorties publiées (ignorées par le .gitignore racine)
+!data/*.csv
+!data/truth.rds
+!output/figures/*.png
+!output/tables/*.csv

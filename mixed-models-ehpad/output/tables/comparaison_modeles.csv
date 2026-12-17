@@ -1,0 +1,4 @@
+"Modele","AIC","BIC","logLik","Chi2","ddl","p"
+"EHPAD",9531,9572.3,-4757.5,NA,NA,"NA"
+"EHPAD + resident",8799.1,8845.5,-4390.5,733.9,1,"<1e-04"
+"EHPAD + resident (intercept + pente)",8792.6,8849.4,-4385.3,10.5,2,"0.0054"

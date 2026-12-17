@@ -1,0 +1,5 @@
+"Terme","OR_IC95","p"
+"Bras intervention (M0)","1.00 [0.66 ; 1.52]","0.984"
+"Temps (/mois)","1.05 [1.01 ; 1.10]","0.015"
+"Troubles cognitifs","2.07 [1.57 ; 2.73]","<1e-04"
+"Interaction bras x temps","0.93 [0.88 ; 0.99]","0.022"

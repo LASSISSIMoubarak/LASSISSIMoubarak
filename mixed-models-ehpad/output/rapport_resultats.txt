@@ -1,0 +1,51 @@
+== Données : 24 EHPAD, 361 résidents, 1290 mesures ==
+
+== Comparaison des structures aléatoires (ML) ==
+                               Modele    AIC    BIC  logLik  Chi2 ddl      p
+                                EHPAD 9531.0 9572.3 -4757.5    NA  NA     NA
+                     EHPAD + resident 8799.1 8845.5 -4390.5 733.9   1 <1e-04
+ EHPAD + resident (intercept + pente) 8792.6 8849.4 -4385.3  10.5   2 0.0054
+
+== Effets fixes : modèle mixte (REML) vs modèle naïf ==
+                   Parametre Valeur_simulee  Mixte_estimation_IC95 Mixte_ES
+    Intercept (contrôle, M0)           70.0  70.50 [68.75 ; 72.24]    0.857
+      Bras intervention (M0)            0.0   -0.27 [-2.53 ; 1.99]    1.094
+      Pente contrôle (/mois)           -1.0  -0.91 [-1.02 ; -0.80]    0.055
+     Âge (/an au-delà de 85)           -0.5  -0.56 [-0.75 ; -0.37]    0.098
+          Troubles cognitifs           -8.0 -8.39 [-10.33 ; -6.45]    0.987
+ Différence de pente (/mois)            0.4     0.37 [0.22 ; 0.52]    0.077
+ Naif_ES Ratio_ES p_mixte
+   0.622     1.38  <1e-04
+   0.818     1.34    0.81
+   0.090     0.61  <1e-04
+   0.058     1.68  <1e-04
+   0.583     1.69  <1e-04
+   0.125     0.61  <1e-04
+
+Différence de score à M12 (intervention - contrôle) : 4.2 [1.6 ; 6.7] points, p = 0.0018
+
+== Composantes de variance ==
+           Composante Ecart_type_estime_IC95 Ecart_type_simule
+    EHPAD (intercept)     1.22 [0.00 ; 2.52]              4.00
+ Résident (intercept)     8.28 [7.50 ; 9.06]              8.00
+     Résident (pente)     0.33 [0.18 ; 0.44]              0.35
+           Résiduelle     5.05 [4.79 ; 5.35]              5.00
+ICC EHPAD (à M0) = 0.016 ; ICC même résident (à M0) = 0.733
+Effet de plan = 1 + (m - 1) x ICC = 1 + (15.0 - 1) x 0.016 = 1.22
+-> le nombre effectif de résidents indépendants est divisé par 1.22
+Avec seulement 24 EHPAD, la variance inter-EHPAD est estimée de façon très imprécise (voir son IC) :
+c'est le nombre de clusters, plus que leur taille, qui détermine cette précision.
+
+== Données manquantes (sorties d'étude liées à l'autonomie : MAR) ==
+Score moyen à M12, contrôle : vrai (tous les résidents) 56.8 | cas complets 57.8 | modèle mixte 56.2
+Score moyen à M12, intervention : vrai 59.6 | cas complets 61.5 | modèle mixte 59.8
+-> les résidents sortis avaient une autonomie plus basse : les cas complets surestiment le score ;
+   le modèle mixte utilise toutes les mesures disponibles et reste valide sous l'hypothèse MAR.
+
+== GLMM logistique : dénutrition ==
+                    Terme            OR_IC95      p
+   Bras intervention (M0) 1.00 [0.66 ; 1.52]  0.984
+            Temps (/mois) 1.05 [1.01 ; 1.10]  0.015
+       Troubles cognitifs 2.07 [1.57 ; 2.73] <1e-04
+ Interaction bras x temps 0.93 [0.88 ; 0.99]  0.022
+Les OR sont conditionnels (à effets aléatoires fixés), plus éloignés de 1 qu'un OR marginal (GEE).
